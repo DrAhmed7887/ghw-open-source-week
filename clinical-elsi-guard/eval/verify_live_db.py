@@ -739,8 +739,10 @@ def write_report(report: dict[str, Any], report_out: Path | None, js_out: Path |
         Path(report_out).write_text(text, encoding="utf-8", newline="\n")
     if js_out is not None:
         Path(js_out).parent.mkdir(parents=True, exist_ok=True)
+        # Escape '</' so embedded JSON cannot close a surrounding <script> element.
+        safe_js_text = text.rstrip().replace("</", "<\\/")
         Path(js_out).write_text(
-            f"{LIVE_JS_GLOBAL} = {text.rstrip()};\n", encoding="utf-8", newline="\n"
+            f"{LIVE_JS_GLOBAL} = {safe_js_text};\n", encoding="utf-8", newline="\n"
         )
 
 

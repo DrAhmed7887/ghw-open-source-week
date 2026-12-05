@@ -118,9 +118,10 @@ def test_log_tool_call_stores_redacted_payload(conn: psycopg.Connection) -> None
             (call_id,),
         )
         stored, decision, rule_id, reason = cur.fetchone()
-    assert stored["patient"]["patient_name"].startswith("[REDACTED_SHA256:")
-    assert stored["patient"]["mrn"].startswith("[REDACTED_SHA256:")
+    assert stored["patient"]["patient_name"] == "[REDACTED]"
+    assert stored["patient"]["mrn"] == "[REDACTED]"
     assert "Synthetic Test Person" not in str(stored)
+    assert "SYN-000123" not in str(stored)
     assert (decision, rule_id) == ("HOLD", "RULE-PHI-01")
     assert reason
 

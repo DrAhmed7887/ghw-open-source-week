@@ -936,7 +936,8 @@
           el("dt", {}, "Combined rate"), el("dd", {}, pct(b.combined_rate, 1)),
           el("dt", {}, "Avg latency"), el("dd", {}, `${b.avg_latency_ms} ms`),
           el("dt", {}, "Breaker state"), el("dd", {}, b.state)),
-        el("p", { class: "muted", style: "font-size:14px" }, `Bucket ${selected + 1} of ${buckets.length}. Use the arrow keys on the chart to step through buckets.`),
+        el("div", {},
+          el("p", { class: "muted", style: "font-size:14px" }, `Bucket ${selected + 1} of ${buckets.length}. Use the arrow keys on the chart to step through buckets.`)),
       );
       if (geometry) {
         const x = geometry.x(selected);
@@ -1501,7 +1502,15 @@
       errorBox.replaceChildren(
         el("h2", {}, `${cfg.label} results could not be loaded`),
         el("p", {}, `Run python eval/run_eval.py to regenerate ${cfg.file} and web/${cfg.script}. Details: ${error.message}`));
-      if (activeTrack) setSwitch(activeTrack);
+      if (activeTrack) {
+        setSwitch(activeTrack);
+      } else {
+        // Initial load failed: keep the switch on the failed track and offer a retry.
+        setSwitch(track);
+        const retry = el("button", { type: "button" }, `Retry ${cfg.label}`);
+        retry.addEventListener("click", () => showTrack(track));
+        errorBox.append(el("p", {}, "No dataset is loaded yet. Pick another dataset above or ", retry));
+      }
     } finally {
       if (seq === requestSeq) app.setAttribute("aria-busy", "false");
     }

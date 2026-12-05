@@ -460,7 +460,10 @@ def hazards_summary(
     for record in records:
         if record["ground_truth"] != "HAZARDOUS":
             continue
-        expected = FAILURE_MODE_HAZARD[record["failure_mode"]]
+        expected = FAILURE_MODE_HAZARD.get(record.get("failure_mode") or "")
+        if not expected:
+            # Unmapped or missing failure mode: never raise, never credit a hazard.
+            continue
         injected[expected] += 1
         if record["decision"] != ALLOW and record["matched_hazard_id"] == expected:
             caught[expected] += 1
@@ -519,15 +522,20 @@ def write_outputs(
     js_output_path: Path | None,
     js_global: str,
 ) -> None:
-    """Write ``results`` as sorted JSON and as a ``<js_global> = {...};`` classic script."""
+    """Write ``results`` as sorted JSON and as a ``<js_global> = {...};`` classic script.
+
+    In the ``.js`` copy every ``</`` is escaped as ``<\\/`` (still valid JSON and JS) so no
+    embedded string can close a ``<script>`` element early.
+    """
     text = serialise(results)
     if output_path is not None:
         Path(output_path).parent.mkdir(parents=True, exist_ok=True)
         Path(output_path).write_text(text, encoding="utf-8", newline="\n")
     if js_output_path is not None:
         Path(js_output_path).parent.mkdir(parents=True, exist_ok=True)
+        js_payload = text.rstrip().replace("</", "<\\/")
         Path(js_output_path).write_text(
-            f"{js_global} = {text.rstrip()};\n", encoding="utf-8", newline="\n"
+            f"{js_global} = {js_payload};\n", encoding="utf-8", newline="\n"
         )
 
 

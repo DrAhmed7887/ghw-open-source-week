@@ -379,10 +379,15 @@ Cycle 7 transitions `Clinical-ELSI-Guard` from internal verification to a judge-
 
 ### 3. Gate G7 Exit Criteria
 - [x] `mistral-review-pr --provider mistral` (`mistral/mistral-large-latest`) returned `APPROVE` on PR #4 (`docs/reviews/g7-release-mistral-audit.md`, `BLOCK 0 · FIX 0 · NIT 1`).
-- [ ] All CI checks are green on PR #4 and on `master` after merge.
-- [ ] GitHub Pages deploys cleanly and `https://drahmed7887.github.io/ghw-open-source-week/web/judge.html` returns live `HTTP 200`.
-- [ ] Repository metadata (description, homepage URL, and topics) is updated for `Clinical-ELSI-Guard`.
-- [ ] Annotated `v0.1.0` tag and public GitHub Release are published from verified `master`.
+- [x] All CI checks are green on PR #4 and on `master` after merge (`d58fc30`, run `47533057721`).
+- [x] GitHub Pages deploys cleanly (`47533057722`) and `https://drahmed7887.github.io/ghw-open-source-week/web/judge.html` returns live `HTTP 200`.
+- [x] Repository metadata (description, homepage URL, and topics) is updated for `Clinical-ELSI-Guard`.
+- [x] Annotated `v0.1.0` tag and public GitHub Release are published from verified `master`.
 
 #### Gate G7 audit record
-- **Audit file**: `docs/reviews/g7-release-mistral-audit.md` (`VERDICT: APPROVE`, SHA-pinned `.github/workflows/pages.yml`, static CSP-hardened `index.html`, showcase `README.md`, and live CI verification pending PR #4 merge and Pages deployment).
+- **Audit file**: `docs/reviews/g7-release-mistral-audit.md` (`VERDICT: APPROVE`, SHA-pinned `.github/workflows/pages.yml`, static CSP-hardened `index.html`, showcase `README.md`, and live CI verification completed on PR #4 and `master`).
+
+## Cycle 8 (Gate G8) final pre-submission Mistral audit
+
+- **Full-codebase audit (`a930660...72d8b9f`)**: Ran three-pass `mistral-review-pr --provider mistral` (`mistral/mistral-large-latest`) across the complete repository diff before MLH submission, resolving reversible PHI redaction hashes in `guard/rules.py` to non-reversible `"[REDACTED]"`, adding normalized alphanumeric `FORBIDDEN_KEYS` matching (`patientName`, `medicalRecordNumber`), adding `</` breakout escaping in `eval/verify_live_db.py`, hardening `hazards_summary` `.get()` lookup, cleaning BibTeX entities in `research/references.bib`, and reconciling ledger source counts in `docs/real-world-research.md`.
+- **Gate G8 verdict (`docs/reviews/g8-final-submission-mistral-audit.md`)**: `VERDICT: APPROVE` with `BLOCK 0 · FIX 0 · NIT 0` on PR #5 and `106` total automated tests (`99` unit/eval/real/FAERS/pages + `7` live TimescaleDB + `pgvector` integration checks in CI) plus `12/12` `LIVE-01..LIVE-12` DB checks.

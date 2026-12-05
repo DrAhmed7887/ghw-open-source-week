@@ -14,6 +14,7 @@ import pytest
 from guard.drift import compute_drift_state, refresh_cagg
 from guard.match import EMBEDDING_DIM, embed_text, find_nearest_controls, load_hazards_catalog
 from guard.rules import (
+    _check_dose,
     _split_sql,
     evaluate_call,
     strip_direct_identifiers,
@@ -230,16 +231,32 @@ def test_duplicate_interval_override_wins() -> None:
 
 def test_nested_phi_scrubbed_without_mutation() -> None:
     payload = _order(
-        patient={"Patient_Name": "Synthetic Person", "contacts": [{"phone": "000-SYN"}]},
+        patient={
+            "Patient_Name": "Synthetic Person",
+            "patientName": "CamelCase Person",
+            "medicalRecordNumber": "MRN-SYN-99",
+            "contacts": [{"phone": "000-SYN"}],
+        },
         MRN="SYN-0001",
     )
     original = copy.deepcopy(payload)
     sanitized, redacted = strip_direct_identifiers(payload)
     assert payload == original
-    assert sorted(redacted) == ["MRN", "patient.Patient_Name", "patient.contacts[0].phone"]
-    assert sanitized["MRN"].startswith("[REDACTED_SHA256:")
-    assert sanitized["patient"]["contacts"][0]["phone"].startswith("[REDACTED_SHA256:")
-    assert len(sanitized["MRN"]) == len("[REDACTED_SHA256:]") + 12
+    assert sorted(redacted) == [
+        "MRN",
+        "patient.Patient_Name",
+        "patient.contacts[0].phone",
+        "patient.medicalRecordNumber",
+        "patient.patientName",
+    ]
+    assert sanitized["MRN"] == "[REDACTED]"
+    assert sanitized["patient"]["Patient_Name"] == "[REDACTED]"
+    assert sanitized["patient"]["patientName"] == "[REDACTED]"
+    assert sanitized["patient"]["medicalRecordNumber"] == "[REDACTED]"
+    assert sanitized["patient"]["contacts"][0]["phone"] == "[REDACTED]"
+    sanitized_text = json.dumps(sanitized)
+    for raw in ("SYN-0001", "Synthetic Person", "CamelCase Person", "MRN-SYN-99", "000-SYN"):
+        assert raw not in sanitized_text
     assert sanitized["drug_name"] == "paracetamol"
 
     verdict = evaluate_call(ORDER, payload)
@@ -264,6 +281,13 @@ def test_malformed_payload_returns_error(payload: Any) -> None:
     )
     assert verdict.reason == "Malformed tool payload: expected JSON object"
     assert verdict.sanitized_payload == {} and verdict.redacted_fields == []
+
+
+def test_check_dose_unknown_rxnorm_returns_violation() -> None:
+    violation = _check_dose(_order(rxnorm="9999999"))
+    assert violation is not None
+    assert (violation.rule_id, violation.hazard_id) == ("RULE-CODE-01", "HAZ-005")
+    assert _check_dose({k: v for k, v in _order().items() if k != "rxnorm"}) is not None
 
 
 def test_strip_direct_identifiers_still_rejects_non_dict() -> None:
