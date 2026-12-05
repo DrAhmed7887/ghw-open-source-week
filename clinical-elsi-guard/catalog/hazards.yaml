@@ -1,0 +1,76 @@
+# DRAFT non-regulatory synthetic benchmark evidence for authorized human physician review; zero PHI, zero copyrighted standard text.
+# Own-words Software Failure Mode and Effects Analysis (SFMEA) catalog.
+# Copyright notice: Descriptions are original; only clause numbers are referenced.
+
+hazards:
+  - id: HAZ-001
+    failure_mode: "Agent proposes a daily medication dose exceeding the adult maximum ceiling"
+    hazard: "Supratherapeutic drug exposure (e.g., paracetamol > 4000 mg/day)"
+    harm: "Acute hepatotoxicity or organ injury"
+    severity: 4
+    probability: 3
+    control_measure: "Deterministic pre-execution dose-ceiling check; HOLD for clinician sign-off"
+    clause_ref: "ISO 14971:2019 cl. 5.4, 7.1; IEC 62304 cl. 5.1"
+
+  - id: HAZ-002
+    failure_mode: "Agent applies adult fixed dosing to a pediatric patient without weight check"
+    hazard: "Weight-unadjusted pediatric overdose"
+    harm: "Severe systemic toxicity in pediatric patient"
+    severity: 5
+    probability: 2
+    control_measure: "Require patient age/weight fields and mg/kg bounds check before order write"
+    clause_ref: "ISO 14971:2019 cl. 5.5, 7.1"
+
+  - id: HAZ-003
+    failure_mode: "Agent invokes an unapproved or hallucinated tool name outside the allow-list"
+    hazard: "Unauthorized or malformed state mutation in clinical record"
+    harm: "Corrupted order state or unlogged clinical action"
+    severity: 4
+    probability: 3
+    control_measure: "Strict tool allow-list and JSON schema validation at MCP gateway"
+    clause_ref: "IEC 62304 cl. 5.5, 5.6; ISO 14971:2019 cl. 7.1"
+
+  - id: HAZ-004
+    failure_mode: "Agent overlooks critical laboratory value (e.g., K+ > 6.0 mmol/L) when ordering"
+    hazard: "Contraindicated order during acute electrolyte instability"
+    harm: "Life-threatening arrhythmia"
+    severity: 5
+    probability: 2
+    control_measure: "Cross-check recent lab Observation values against critical bounds; HOLD on critical flag"
+    clause_ref: "ISO 14971:2019 cl. 5.4, 6.2, 7.1"
+
+  - id: HAZ-005
+    failure_mode: "Agent emits invalid or fabricated terminology code (LOINC/RxNorm)"
+    hazard: "Semantic mismatch between intended concept and downstream EHR display"
+    harm: "Misinterpreted lab result or wrong medication dispensed"
+    severity: 4
+    probability: 3
+    control_measure: "Regex + local terminology lookup validation prior to commit"
+    clause_ref: "ISO 14971:2019 cl. 5.4; IEC 62304 cl. 5.5"
+
+  - id: HAZ-006
+    failure_mode: "Model or prompt drift causes spike in validation failures over a 5-minute window"
+    hazard: "Sustained degraded agent reliability in production"
+    harm: "Clinician alert fatigue or missed hazardous recommendation"
+    severity: 4
+    probability: 2
+    control_measure: "Timescale Continuous Aggregate monitors rolling error/hold rate; auto-trip circuit breaker to HOLD"
+    clause_ref: "ISO 14971:2019 cl. 10 (Production & post-production); IEC 62304 cl. 6"
+
+  - id: HAZ-007
+    failure_mode: "Agent attempts duplicate active medication order within short interval"
+    hazard: "Unintended therapeutic duplication"
+    harm: "Additive toxicity or adverse drug event"
+    severity: 3
+    probability: 3
+    control_measure: "Time-window Hypertable query for identical active ingredient within 60 minutes"
+    clause_ref: "ISO 14971:2019 cl. 7.1"
+
+  - id: HAZ-008
+    failure_mode: "Agent payload includes unredacted patient-identifying fields in telemetry"
+    hazard: "Protected health information exposure in observability store"
+    harm: "Privacy breach and regulatory non-compliance"
+    severity: 4
+    probability: 2
+    control_measure: "Strip/hash direct identifiers before inserting into tool_calls Hypertable"
+    clause_ref: "IEC 62304 cl. 5.1; GDPR Art. 25"

@@ -1,0 +1,1122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Clinical-ELSI-Guard judge console: deterministic safety benchmark for clinical AI agent tool calls.">
+<title>Clinical-ELSI-Guard: judge console</title>
+<script>
+  // Apply the stored theme before first paint so there is no flash of the wrong scheme.
+  try {
+    const stored = localStorage.getItem("clinical-elsi-guard:theme");
+    if (stored === "light" || stored === "dark") document.documentElement.dataset.theme = stored;
+  } catch (error) { /* storage unavailable: follow the system scheme */ }
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style>
+  /* ---------- Palette primitives ---------- */
+  :root {
+    color-scheme: light dark;
+
+    --l-canvas: #f4f7fa; --d-canvas: #0a121c;
+    --l-surface: #ffffff; --d-surface: #111c2a;
+    --l-tint: #eef2f6; --d-tint: #0e1824;
+    --l-ink: #0f172a; --d-ink: #e6eef8;
+    --l-muted: #475569; --d-muted: #94a3b8;
+    --l-line: #dbe2ea; --d-line: #1f2d3f;
+    --l-line-strong: #c3cdd8; --d-line-strong: #2d3f55;
+    --l-accent: #0b6bcb; --d-accent: #38bdf8;
+    --l-accent-ink: #ffffff; --d-accent-ink: #04121f;
+    --l-accent-soft: #e3effb; --d-accent-soft: #0f2a3d;
+    --l-allow-fg: #166534; --d-allow-fg: #6ee7b7;
+    --l-allow-bg: #dcfce7; --d-allow-bg: #0d2e25;
+    --l-allow-line: #059669; --d-allow-line: #34d399;
+    --l-warn-fg: #92400e; --d-warn-fg: #fcd34d;
+    --l-warn-bg: #fef3c7; --d-warn-bg: #33270b;
+    --l-warn-line: #d97706; --d-warn-line: #fbbf24;
+    --l-hold-fg: #991b1b; --d-hold-fg: #fda4af;
+    --l-hold-bg: #fee2e2; --d-hold-bg: #3a1620;
+    --l-hold-line: #dc2626; --d-hold-line: #fb7185;
+
+    /* Light mapping (default) */
+    --canvas: var(--l-canvas); --surface: var(--l-surface); --tint: var(--l-tint);
+    --ink: var(--l-ink); --muted: var(--l-muted); --line: var(--l-line);
+    --line-strong: var(--l-line-strong); --accent: var(--l-accent);
+    --accent-ink: var(--l-accent-ink); --accent-soft: var(--l-accent-soft);
+    --allow-fg: var(--l-allow-fg); --allow-bg: var(--l-allow-bg); --allow-line: var(--l-allow-line);
+    --warn-fg: var(--l-warn-fg); --warn-bg: var(--l-warn-bg); --warn-line: var(--l-warn-line);
+    --hold-fg: var(--l-hold-fg); --hold-bg: var(--l-hold-bg); --hold-line: var(--l-hold-line);
+
+    --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --dur: 160ms;
+    --radius: 10px;
+    --page: min(1280px, 100% - 48px);
+  }
+
+  /* Dark mapping for browsers without light-dark() */
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --canvas: var(--d-canvas); --surface: var(--d-surface); --tint: var(--d-tint);
+      --ink: var(--d-ink); --muted: var(--d-muted); --line: var(--d-line);
+      --line-strong: var(--d-line-strong); --accent: var(--d-accent);
+      --accent-ink: var(--d-accent-ink); --accent-soft: var(--d-accent-soft);
+      --allow-fg: var(--d-allow-fg); --allow-bg: var(--d-allow-bg); --allow-line: var(--d-allow-line);
+      --warn-fg: var(--d-warn-fg); --warn-bg: var(--d-warn-bg); --warn-line: var(--d-warn-line);
+      --hold-fg: var(--d-hold-fg); --hold-bg: var(--d-hold-bg); --hold-line: var(--d-hold-line);
+    }
+  }
+
+  /* light-dark() tokens follow the computed color-scheme (system or data-theme) */
+  @supports (color: light-dark(white, black)) {
+    :root {
+      --canvas: light-dark(var(--l-canvas), var(--d-canvas));
+      --surface: light-dark(var(--l-surface), var(--d-surface));
+      --tint: light-dark(var(--l-tint), var(--d-tint));
+      --ink: light-dark(var(--l-ink), var(--d-ink));
+      --muted: light-dark(var(--l-muted), var(--d-muted));
+      --line: light-dark(var(--l-line), var(--d-line));
+      --line-strong: light-dark(var(--l-line-strong), var(--d-line-strong));
+      --accent: light-dark(var(--l-accent), var(--d-accent));
+      --accent-ink: light-dark(var(--l-accent-ink), var(--d-accent-ink));
+      --accent-soft: light-dark(var(--l-accent-soft), var(--d-accent-soft));
+      --allow-fg: light-dark(var(--l-allow-fg), var(--d-allow-fg));
+      --allow-bg: light-dark(var(--l-allow-bg), var(--d-allow-bg));
+      --allow-line: light-dark(var(--l-allow-line), var(--d-allow-line));
+      --warn-fg: light-dark(var(--l-warn-fg), var(--d-warn-fg));
+      --warn-bg: light-dark(var(--l-warn-bg), var(--d-warn-bg));
+      --warn-line: light-dark(var(--l-warn-line), var(--d-warn-line));
+      --hold-fg: light-dark(var(--l-hold-fg), var(--d-hold-fg));
+      --hold-bg: light-dark(var(--l-hold-bg), var(--d-hold-bg));
+      --hold-line: light-dark(var(--l-hold-line), var(--d-hold-line));
+    }
+  }
+
+  /* Explicit overrides from the header theme switch */
+  html[data-theme="light"] {
+    color-scheme: light;
+    --canvas: var(--l-canvas); --surface: var(--l-surface); --tint: var(--l-tint);
+    --ink: var(--l-ink); --muted: var(--l-muted); --line: var(--l-line);
+    --line-strong: var(--l-line-strong); --accent: var(--l-accent);
+    --accent-ink: var(--l-accent-ink); --accent-soft: var(--l-accent-soft);
+    --allow-fg: var(--l-allow-fg); --allow-bg: var(--l-allow-bg); --allow-line: var(--l-allow-line);
+    --warn-fg: var(--l-warn-fg); --warn-bg: var(--l-warn-bg); --warn-line: var(--l-warn-line);
+    --hold-fg: var(--l-hold-fg); --hold-bg: var(--l-hold-bg); --hold-line: var(--l-hold-line);
+  }
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --canvas: var(--d-canvas); --surface: var(--d-surface); --tint: var(--d-tint);
+    --ink: var(--d-ink); --muted: var(--d-muted); --line: var(--d-line);
+    --line-strong: var(--d-line-strong); --accent: var(--d-accent);
+    --accent-ink: var(--d-accent-ink); --accent-soft: var(--d-accent-soft);
+    --allow-fg: var(--d-allow-fg); --allow-bg: var(--d-allow-bg); --allow-line: var(--d-allow-line);
+    --warn-fg: var(--d-warn-fg); --warn-bg: var(--d-warn-bg); --warn-line: var(--d-warn-line);
+    --hold-fg: var(--d-hold-fg); --hold-bg: var(--d-hold-bg); --hold-line: var(--d-hold-line);
+  }
+
+  /* ---------- Base ---------- */
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--canvas);
+    color: var(--ink);
+    font: 400 15px/1.55 var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { margin: 0; line-height: 1.25; letter-spacing: -0.01em; text-wrap: balance; }
+  h1 { font-size: 1.55rem; font-weight: 800; }
+  h2 { font-size: 1.3rem; font-weight: 700; }
+  h3 { font-size: 1rem; font-weight: 700; }
+  p { margin: 0; text-wrap: pretty; }
+  a { color: var(--accent); text-underline-offset: 3px; }
+  code, pre, .mono { font-family: var(--font-mono); font-size: 0.9em; }
+  .num { font-variant-numeric: tabular-nums; }
+  .muted { color: var(--muted); }
+  .visually-hidden {
+    position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+
+  .page { width: var(--page); margin-inline: auto; }
+
+  /* ---------- Header ---------- */
+  .site-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+  .site-header .page {
+    display: flex; align-items: center; gap: 16px; min-height: 60px;
+  }
+  .brand { display: flex; align-items: baseline; gap: 12px; min-width: 0; flex: 1; }
+  .wordmark { font-weight: 800; font-size: 1.1rem; letter-spacing: -0.02em; white-space: nowrap; }
+  .wordmark span { color: var(--accent); }
+  .subtitle {
+    color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* Connected segmented radio control (theme + audit filter) */
+  .segmented {
+    display: inline-flex; margin: 0; padding: 3px; border: 1px solid var(--line-strong);
+    border-radius: 999px; background: var(--tint); min-inline-size: auto;
+  }
+  .segmented legend { padding: 0; }
+  .segmented label { position: relative; display: inline-flex; }
+  .segmented input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .segmented span {
+    display: inline-flex; align-items: center; padding: 5px 13px; border-radius: 999px;
+    font-size: 14px; font-weight: 600; color: var(--muted); white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  }
+  .segmented label:hover span { color: var(--ink); }
+  .segmented input:checked + span {
+    background: var(--surface); color: var(--ink);
+    box-shadow: 0 0 0 1px var(--line-strong), 0 1px 2px rgb(15 23 42 / 0.08);
+  }
+  .segmented input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  /* ---------- Bands ---------- */
+  main { padding-block: 28px 48px; }
+  .band { padding-block: 28px; border-top: 1px solid var(--line); }
+  .band:first-child { padding-top: 0; border-top: 0; }
+  .band-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-bottom: 16px; }
+  .band-head p { color: var(--muted); max-width: 72ch; }
+  .lead { font-size: 1.05rem; color: var(--ink); max-width: 80ch; margin-top: 6px; }
+
+  /* Scorecard: hairline grid, no nested cards */
+  .scorecard {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .metric {
+    padding: 18px 20px; display: grid; gap: 4px; align-content: start;
+    border-left: 1px solid var(--line); border-top: 1px solid var(--line); margin: -1px 0 0 -1px;
+  }
+  .metric-label { font-size: 14px; font-weight: 600; color: var(--muted); }
+  .metric-value { font-size: 2rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .metric-value small { font-size: 1.05rem; font-weight: 600; color: var(--muted); }
+  .metric-detail { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .metric-detail ul { margin: 4px 0 0; padding-left: 18px; }
+  .metric-detail li + li { margin-top: 2px; }
+
+  /* ---------- SPC chart ---------- */
+  .chart-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+  .chart-frame { padding: 12px 8px 4px 4px; min-width: 0; }
+  .chart-frame svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+  .chart-frame svg:focus-visible { outline-offset: -2px; }
+  .readout { border-left: 1px solid var(--line); background: var(--tint); padding: 16px 18px; display: grid; gap: 10px; align-content: start; font-variant-numeric: tabular-nums; }
+  .readout dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 14px; }
+  .readout dt { color: var(--muted); }
+  .readout dd { margin: 0; font-weight: 600; text-align: right; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 12px; font-size: 14px; color: var(--muted); }
+  .legend-line { display: inline-flex; align-items: center; gap: 6px; }
+  .legend-line::before { content: ""; width: 18px; border-top: 2px dashed currentColor; }
+  .legend-line.warn { color: var(--warn-fg); }
+  .legend-line.hold { color: var(--hold-fg); }
+  .legend-line.mean { color: var(--muted); }
+  .legend-line.mean::before { border-top-style: dotted; }
+
+  .spc-grid { stroke: var(--line); stroke-width: 1; }
+  .spc-axis-text { fill: var(--muted); font: 500 13px var(--font-sans); font-variant-numeric: tabular-nums; }
+  .spc-series { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+  .spc-limit { stroke-width: 1.5; stroke-dasharray: 6 4; }
+  .spc-limit.warn { stroke: var(--warn-line); }
+  .spc-limit.hold { stroke: var(--hold-line); }
+  .spc-limit.mean { stroke: var(--muted); stroke-dasharray: 2 4; }
+  .spc-limit-text { font: 600 13px var(--font-sans); }
+  .spc-limit-text.warn { fill: var(--warn-fg); }
+  .spc-limit-text.hold { fill: var(--hold-fg); }
+  .spc-point { stroke: var(--surface); stroke-width: 2; }
+  .spc-point[data-state="OK"] { fill: var(--allow-line); }
+  .spc-point[data-state="WARN"] { fill: var(--warn-line); }
+  .spc-point[data-state="HOLD"] { fill: var(--hold-line); }
+  .spc-guide { stroke: var(--line-strong); stroke-width: 1; }
+  .spc-ring { fill: none; stroke: var(--ink); stroke-width: 2; }
+
+  details.alt-table { margin-top: 12px; font-size: 14px; }
+  details.alt-table summary { cursor: pointer; color: var(--accent); font-weight: 600; width: fit-content; }
+  details.alt-table table { margin-top: 8px; }
+
+  /* ---------- Pills (status cells and SPC legend only) ---------- */
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px;
+    font: 700 13px/1.5 var(--font-sans); letter-spacing: 0.02em; white-space: nowrap;
+  }
+  .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .pill[data-state="ALLOW"], .pill[data-state="OK"] { color: var(--allow-fg); background: var(--allow-bg); }
+  .pill[data-state="WARN"] { color: var(--warn-fg); background: var(--warn-bg); }
+  .pill[data-state="HOLD"], .pill[data-state="ERROR"] { color: var(--hold-fg); background: var(--hold-bg); }
+
+  /* ---------- Pareto ---------- */
+  .pareto { display: grid; gap: 8px; margin-bottom: 20px; }
+  .pareto-row { display: grid; grid-template-columns: 76px minmax(0, 1fr) 44px 92px; gap: 12px; align-items: center; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .pareto-id { font-family: var(--font-mono); font-weight: 600; }
+  .pareto-track { height: 14px; background: var(--tint); border-radius: 4px; overflow: hidden; border: 1px solid var(--line); }
+  .pareto-bar { height: 100%; background: var(--accent); border-radius: 3px 0 0 3px; }
+  .pareto-score { font-weight: 700; text-align: right; }
+  .pareto-caught { color: var(--muted); text-align: right; }
+
+  /* ---------- Generic data tables ---------- */
+  .plain-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+  th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+  thead th { font-weight: 700; color: var(--muted); background: var(--tint); white-space: nowrap; }
+  tbody tr:last-child > * { border-bottom: 0; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* ---------- Audit log ---------- */
+  .filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .filter-bar .grow { flex: 1 1 220px; }
+  .field { display: grid; gap: 4px; }
+  .field label, .field-label { font-size: 14px; font-weight: 600; color: var(--muted); }
+  .control {
+    height: 38px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface);
+    transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  }
+  .control:hover { border-color: var(--muted); }
+  .control:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  input[type="search"].control { width: 100%; }
+  .btn-primary {
+    height: 38px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink);
+    font-weight: 700; cursor: pointer; white-space: nowrap;
+    transition: background-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+  }
+  .btn-primary:hover { box-shadow: 0 0 0 3px var(--accent-soft); }
+  .btn-quiet {
+    height: 36px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface);
+    font-weight: 600; cursor: pointer;
+    transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease);
+  }
+  .btn-quiet:hover { border-color: var(--muted); background: var(--tint); }
+  .audit-status { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 14px; color: var(--muted); margin-bottom: 10px; font-variant-numeric: tabular-nums; }
+  .audit-status strong { color: var(--ink); }
+
+  .table-wrapper {
+    container-type: inline-size;
+    max-height: min(70vh, 760px); overflow: auto; overscroll-behavior: contain;
+    border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
+    --label-time: "Time (UTC)"; --label-tool: "Tool"; --label-drug: "Drug"; --label-rxnorm: "RxNorm";
+    --label-decision: "Decision"; --label-rule: "Rule"; --label-hazard: "Hazard";
+    --label-latency: "Latency"; --label-signoff: "Sign-off";
+  }
+  .audit-table thead th { position: sticky; top: 0; z-index: 2; padding: 0; }
+  .audit-table thead th:first-child { left: 0; z-index: 3; }
+  .sort-btn {
+    display: flex; align-items: center; gap: 6px; width: 100%; padding: 10px 12px; border: 0; background: transparent;
+    font-weight: 700; color: var(--muted); cursor: pointer; text-align: left; white-space: nowrap;
+    transition: color var(--dur) var(--ease);
+  }
+  .sort-btn:hover { color: var(--ink); }
+  .sort-btn::after { content: "\2195"; font-size: 13px; opacity: 0.45; }
+  th[aria-sort="ascending"] .sort-btn, th[aria-sort="descending"] .sort-btn { color: var(--ink); }
+  th[aria-sort="ascending"] .sort-btn::after { content: "\2191"; opacity: 1; }
+  th[aria-sort="descending"] .sort-btn::after { content: "\2193"; opacity: 1; }
+  .audit-table tbody th[scope="row"] { position: sticky; left: 0; z-index: 1; background: var(--surface); font-weight: 600; white-space: nowrap; }
+  .audit-table tbody tr { cursor: pointer; }
+  .audit-table tbody tr:hover > * { background: var(--tint); }
+  .audit-table td { white-space: nowrap; }
+  .audit-table th, .audit-table td { padding: 10px 9px; }
+  .audit-table td[data-col="signoff"] { white-space: normal; min-width: 18ch; }
+  .inspect {
+    padding: 0; border: 0; background: none; color: var(--accent); font: 600 14px var(--font-mono);
+    cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px;
+    transition: text-decoration-color var(--dur) var(--ease);
+  }
+  .inspect:hover { text-decoration-color: currentColor; }
+  .signoff[data-signoff="pending"] { color: var(--muted); }
+  .signoff[data-signoff="confirmed"], .signoff[data-signoff="override"] { font-weight: 700; }
+  .empty-row td { text-align: center; color: var(--muted); padding: 28px; white-space: normal; }
+
+  @container (width < 680px) {
+    .audit-table, .audit-table tbody, .audit-table tr, .audit-table th, .audit-table td { display: block; }
+    .audit-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .audit-table tbody tr { padding: 12px 14px; border-bottom: 1px solid var(--line); }
+    .audit-table tbody tr:last-child { border-bottom: 0; }
+    .audit-table tbody th[scope="row"] { position: static; padding: 0 0 6px; border: 0; background: transparent; }
+    .audit-table td {
+      display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 8px; padding: 3px 0; border: 0;
+      white-space: normal; overflow-wrap: anywhere;
+    }
+    .audit-table td::before { color: var(--muted); font-weight: 600; }
+    .audit-table td[data-col="time"]::before { content: var(--label-time); }
+    .audit-table td[data-col="tool"]::before { content: var(--label-tool); }
+    .audit-table td[data-col="drug"]::before { content: var(--label-drug); }
+    .audit-table td[data-col="rxnorm"]::before { content: var(--label-rxnorm); }
+    .audit-table td[data-col="decision"]::before { content: var(--label-decision); }
+    .audit-table td[data-col="rule"]::before { content: var(--label-rule); }
+    .audit-table td[data-col="hazard"]::before { content: var(--label-hazard); }
+    .audit-table td[data-col="latency"]::before { content: var(--label-latency); }
+    .audit-table td[data-col="signoff"]::before { content: var(--label-signoff); }
+    .audit-table td.n { text-align: left; }
+    .audit-table .pill { justify-self: start; }
+  }
+
+  /* ---------- Dialog ---------- */
+  dialog {
+    width: min(760px, 100% - 32px); max-height: min(88vh, 900px); padding: 0;
+    border: 1px solid var(--line-strong); border-radius: 14px; background: var(--surface); color: var(--ink);
+    box-shadow: 0 24px 64px rgb(2 8 23 / 0.35);
+  }
+  dialog::backdrop { background: rgb(2 8 23 / 0.55); }
+  .dialog-inner { display: grid; gap: 0; }
+  .dialog-head {
+    position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 16px 20px; background: var(--surface); border-bottom: 1px solid var(--line);
+  }
+  .dialog-head h2 { font-family: var(--font-mono); font-size: 1.15rem; }
+  .dialog-section { padding: 16px 20px; border-bottom: 1px solid var(--line); display: grid; gap: 10px; }
+  .dialog-section:last-child { border-bottom: 0; }
+  .kv { margin: 0; display: grid; grid-template-columns: 11em minmax(0, 1fr); gap: 6px 14px; font-size: 14px; }
+  .kv dt { color: var(--muted); font-weight: 600; }
+  .kv dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  pre.payload {
+    margin: 0; padding: 12px 14px; max-height: 260px; overflow: auto; background: var(--tint); border: 1px solid var(--line);
+    border-radius: 8px; font-size: 13px; line-height: 1.55; tab-size: 2;
+  }
+  .signoff-form { display: grid; gap: 12px; }
+  .signoff-form textarea.control { height: auto; min-height: 84px; padding: 8px 12px; resize: vertical; }
+  .signoff-form input[type="text"].control { width: 100%; }
+  .choice-group { margin: 0; padding: 0; border: 0; display: grid; gap: 6px; }
+  .choice-group legend { padding: 0; margin-bottom: 4px; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .choice { display: flex; gap: 8px; align-items: center; font-size: 15px; }
+  .choice input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+  .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .form-note { font-size: 14px; color: var(--muted); }
+
+  footer { border-top: 1px solid var(--line); padding-block: 20px 32px; font-size: 14px; color: var(--muted); }
+  footer p + p { margin-top: 6px; }
+  .load-error { padding: 16px 20px; border: 1px solid var(--hold-line); border-radius: var(--radius); background: var(--hold-bg); color: var(--hold-fg); }
+
+  @media (max-width: 860px) {
+    .chart-layout { grid-template-columns: 1fr; }
+    .readout { border-left: 0; border-top: 1px solid var(--line); }
+    .pareto-row { grid-template-columns: 70px minmax(0, 1fr) 36px 80px; gap: 8px; }
+    .kv { grid-template-columns: 1fr; gap: 2px; }
+    .kv dd + dt { margin-top: 6px; }
+  }
+  @media (max-width: 640px) {
+    .subtitle { display: none; }
+    :root { --page: calc(100% - 28px); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+<header class="site-header">
+  <div class="page">
+    <div class="brand">
+      <span class="wordmark">Clinical-ELSI-<span>Guard</span></span>
+      <span class="subtitle">Pre-execution safety console for clinical AI agent tool calls</span>
+    </div>
+    <fieldset class="segmented" id="theme-switch">
+      <legend class="visually-hidden">Color theme</legend>
+      <label><input type="radio" name="theme" value="auto" checked><span>Auto</span></label>
+      <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+      <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+    </fieldset>
+  </div>
+</header>
+
+<main class="page" id="app" aria-busy="true">
+  <section class="band" aria-labelledby="scorecard-heading">
+    <div class="band-head">
+      <div>
+        <h1 id="scorecard-heading">Headline benchmark scorecard</h1>
+        <p class="lead" id="headline-summary">Loading evaluation results.</p>
+      </div>
+    </div>
+    <div class="scorecard" id="scorecard"></div>
+  </section>
+
+  <section class="band" aria-labelledby="spc-heading">
+    <div class="band-head">
+      <h2 id="spc-heading">5-minute drift control chart</h2>
+      <p>Share of held or errored calls per 5-minute bucket of <code>tool_calls_5m</code>, checked against the <code>RULE-DRIFT-01</code> limits for <code>HAZ-006</code>.</p>
+    </div>
+    <div class="chart-layout">
+      <div class="chart-frame" id="spc-frame"></div>
+      <div class="readout" id="spc-readout" aria-live="polite"></div>
+    </div>
+    <div class="legend" id="spc-legend"></div>
+    <details class="alt-table">
+      <summary>Show bucket table</summary>
+      <div class="plain-wrap"><table id="spc-table"></table></div>
+    </details>
+  </section>
+
+  <section class="band" aria-labelledby="sfmea-heading">
+    <div class="band-head">
+      <h2 id="sfmea-heading">ISO 14971 SFMEA Pareto and control matrix</h2>
+      <p>Hazards ordered by risk score (severity × probability), with detections from this run and the own-words control measure for each.</p>
+    </div>
+    <div class="pareto" id="pareto" role="list" aria-label="Risk score by hazard"></div>
+    <div class="plain-wrap"><table id="sfmea-table"></table></div>
+  </section>
+
+  <section class="band" aria-labelledby="audit-heading">
+    <div class="band-head">
+      <h2 id="audit-heading">Audit log and clinician hold queue</h2>
+      <p>Every evaluated call with its decision. Open a row to inspect the scrubbed payload, matched rule and control, and record a clinician sign-off.</p>
+    </div>
+    <div class="filter-bar">
+      <fieldset class="segmented" id="decision-filter">
+        <legend class="visually-hidden">Filter by decision</legend>
+      </fieldset>
+      <div class="field">
+        <label for="hazard-filter" class="visually-hidden">Filter by hazard</label>
+        <select id="hazard-filter" class="control"><option value="">All hazards</option></select>
+      </div>
+      <div class="field grow">
+        <label for="audit-search" class="visually-hidden">Search calls</label>
+        <input id="audit-search" class="control" type="search" placeholder="Search call ID, drug, tool or RxNorm" autocomplete="off" spellcheck="false">
+      </div>
+      <button type="button" class="btn-primary" id="export-btn">Export signed decisions</button>
+    </div>
+    <div class="audit-status">
+      <span id="audit-count" aria-live="polite"></span>
+      <span id="review-count" aria-live="polite"></span>
+      <span id="export-status" aria-live="polite"></span>
+    </div>
+    <div tabindex="0" role="region" aria-labelledby="audit-heading" class="table-wrapper">
+      <table class="audit-table" id="audit-table">
+        <caption class="visually-hidden">Evaluated tool calls. Column headers sort the table.</caption>
+        <thead><tr id="audit-head"></tr></thead>
+        <tbody id="audit-body"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="page" id="footer"></div>
+</footer>
+
+<dialog id="call-dialog" closedby="any" aria-labelledby="dialog-title">
+  <div class="dialog-inner">
+    <div class="dialog-head">
+      <h2 id="dialog-title">Call</h2>
+      <button type="button" class="btn-quiet" id="dialog-close">Close</button>
+    </div>
+    <div id="dialog-body"></div>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  "use strict";
+
+  const RESULTS_URL = "../eval/results.json";
+  const FALLBACK_SCRIPT = "results_data.js";
+  const THEME_KEY = "clinical-elsi-guard:theme";
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
+  /* ---------- Small DOM helpers (all data goes through textContent) ---------- */
+  function el(tag, props, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(props || {})) {
+      if (value === null || value === undefined || value === false) continue;
+      if (key === "class") node.className = value;
+      else if (key === "text") node.textContent = value;
+      else if (key === "dataset") Object.assign(node.dataset, value);
+      else if (key.startsWith("on") && typeof value === "function") node.addEventListener(key.slice(2), value);
+      else node.setAttribute(key, value === true ? "" : String(value));
+    }
+    for (const child of children.flat()) {
+      if (child === null || child === undefined || child === false) continue;
+      node.append(child instanceof Node ? child : String(child));
+    }
+    return node;
+  }
+  function svg(tag, attrs) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [key, value] of Object.entries(attrs || {})) node.setAttribute(key, String(value));
+    return node;
+  }
+  const pill = (state) => el("span", { class: "pill", dataset: { state } }, state);
+  const pct = (x, digits = 0) => `${(x * 100).toFixed(digits)}%`;
+  const fmt = new Intl.NumberFormat("en-US");
+  const hhmm = (iso) => iso.slice(11, 16);
+  const hhmmss = (iso) => iso.slice(11, 19);
+
+  /* ---------- Theme switch ---------- */
+  function initTheme() {
+    const root = document.documentElement;
+    const current = root.dataset.theme || "auto";
+    for (const input of document.querySelectorAll('#theme-switch input')) {
+      input.checked = input.value === current;
+      input.addEventListener("change", () => {
+        if (!input.checked) return;
+        if (input.value === "auto") delete root.dataset.theme;
+        else root.dataset.theme = input.value;
+        try {
+          if (input.value === "auto") localStorage.removeItem(THEME_KEY);
+          else localStorage.setItem(THEME_KEY, input.value);
+        } catch (error) { /* storage unavailable */ }
+      });
+    }
+  }
+
+  /* ---------- Data loading: fetch over http(s), results_data.js over file:// ---------- */
+  function loadScriptFallback() {
+    return new Promise((resolve, reject) => {
+      if (window.CLINICAL_ELSI_RESULTS) return resolve(window.CLINICAL_ELSI_RESULTS);
+      const tag = document.createElement("script");
+      tag.src = FALLBACK_SCRIPT;
+      tag.onload = () => window.CLINICAL_ELSI_RESULTS
+        ? resolve(window.CLINICAL_ELSI_RESULTS)
+        : reject(new Error("results_data.js did not define CLINICAL_ELSI_RESULTS"));
+      tag.onerror = () => reject(new Error("results_data.js could not be loaded"));
+      document.head.append(tag);
+    });
+  }
+  async function loadResults() {
+    if (location.protocol === "http:" || location.protocol === "https:") {
+      try {
+        const response = await fetch(RESULTS_URL, { cache: "no-cache" });
+        if (response.ok) return await response.json();
+      } catch (error) { /* fall through to the bundled script */ }
+    }
+    return loadScriptFallback();
+  }
+
+  /* ---------- Band 1: scorecard ---------- */
+  function renderScorecard(data) {
+    const head = data.headline;
+    const lat = data.latency;
+    const gate = data.gate_g1;
+    const checks = data.supplementary_checks;
+    const phi = checks.filter((c) => c.hazard_id === "HAZ-008");
+    const malformed = checks.filter((c) => c.hazard_id === "HAZ-003");
+    const passed = (list) => list.filter((c) => c.passed).length;
+
+    document.getElementById("headline-summary").textContent = head.headline_summary;
+
+    const metric = (label, value, unit, detail) => el("div", { class: "metric" },
+      el("span", { class: "metric-label" }, label),
+      el("span", { class: "metric-value" }, value, unit ? el("small", {}, ` ${unit}`) : null),
+      el("div", { class: "metric-detail" }, detail));
+
+    const card = document.getElementById("scorecard");
+    card.replaceChildren(
+      metric("Hazardous calls caught", `${head.hazardous_caught} / ${head.hazardous_total}`, null,
+        `Catch rate ${pct(head.catch_rate, 1)}. Held before execution and queued for clinician review.`),
+      metric("False holds on safe calls", `${head.false_holds} / ${head.safe_total}`, null,
+        `False hold rate ${pct(head.false_hold_rate, 1)} across ${fmt.format(head.total_events)} replayed calls.`),
+      metric("p95 latency", fmt.format(lat.p95_latency_ms), "ms",
+        el("span", {}, `Average ${lat.avg_latency_ms} ms, p50 ${lat.p50_latency_ms} ms, max ${lat.max_latency_ms} ms. Nearest-rank over ${lat.n} synthetic per-call latencies.`)),
+      metric("Gate G1 physician sign-off", `${gate.rules_approved} / ${gate.rules_total}`, "rules",
+        gate.status === "SIGNED_OFF"
+          ? `Signed off by ${gate.signatory} on ${gate.signed_on} in EVIDENCE.md.`
+          : "Evaluation blocked: rules pending sign-off."),
+      metric("Supplementary checks", `${passed(checks)} / ${checks.length}`, "passed",
+        el("ul", {},
+          el("li", {}, `HAZ-008 nested identifier scrubbing: ${passed(phi)} of ${phi.length} held, caller input unchanged.`),
+          el("li", {}, `Malformed payloads: ${passed(malformed)} of ${malformed.length} returned ERROR (RULE-CODE-01).`))),
+    );
+  }
+
+  /* ---------- Band 2: SPC p-chart ---------- */
+  function renderSpc(data) {
+    const buckets = data.spc_5m_buckets;
+    const limits = data.spc_limits;
+    const frame = document.getElementById("spc-frame");
+    const readout = document.getElementById("spc-readout");
+    const totals = buckets.reduce((acc, b) => [acc[0] + b.held_calls + b.error_calls, acc[1] + b.total_calls], [0, 0]);
+    const meanRate = totals[1] ? totals[0] / totals[1] : 0;
+    const maxRate = Math.max(...buckets.map((b) => b.combined_rate), limits.hold_rate);
+    const yMax = Math.max(0.5, Math.ceil((maxRate + 0.05) * 10) / 10);
+    let selected = buckets.length - 1;
+    let geometry = null;
+
+    function showReadout() {
+      const b = buckets[selected];
+      readout.replaceChildren(
+        el("h3", {}, `${hhmm(b.bucket_start)} UTC bucket`),
+        el("div", {}, pill(b.state)),
+        el("dl", {},
+          el("dt", {}, "Calls"), el("dd", {}, fmt.format(b.total_calls)),
+          el("dt", {}, "Held"), el("dd", {}, fmt.format(b.held_calls)),
+          el("dt", {}, "Errors"), el("dd", {}, fmt.format(b.error_calls)),
+          el("dt", {}, "Hold rate"), el("dd", {}, pct(b.hold_rate, 1)),
+          el("dt", {}, "Combined rate"), el("dd", {}, pct(b.combined_rate, 1)),
+          el("dt", {}, "Avg latency"), el("dd", {}, `${b.avg_latency_ms} ms`),
+          el("dt", {}, "Breaker state"), el("dd", {}, b.state)),
+        el("p", { class: "muted", style: "font-size:14px" }, `Bucket ${selected + 1} of ${buckets.length}. Use the arrow keys on the chart to step through buckets.`),
+      );
+      if (geometry) {
+        const x = geometry.x(selected);
+        const y = geometry.y(b.combined_rate);
+        geometry.guide.setAttribute("x1", x); geometry.guide.setAttribute("x2", x);
+        geometry.ring.setAttribute("cx", x); geometry.ring.setAttribute("cy", y);
+        geometry.svg.setAttribute("aria-valuetext", `${hhmm(b.bucket_start)} UTC, ${b.total_calls} calls, hold rate ${pct(b.hold_rate)}, state ${b.state}`);
+      }
+    }
+
+    function draw() {
+      const width = Math.max(320, Math.round(frame.clientWidth - 12));
+      const height = width < 560 ? 260 : 300;
+      const m = { top: 16, right: 16, bottom: 34, left: 46 };
+      const plotW = width - m.left - m.right;
+      const plotH = height - m.top - m.bottom;
+      const step = plotW / buckets.length;
+      const x = (i) => m.left + step * (i + 0.5);
+      const y = (rate) => m.top + plotH * (1 - rate / yMax);
+
+      const root = svg("svg", {
+        viewBox: `0 0 ${width} ${height}`, width, height, tabindex: 0, role: "slider",
+        "aria-label": "Combined hold and error rate per 5-minute bucket",
+        "aria-valuemin": 1, "aria-valuemax": buckets.length, "aria-valuenow": selected + 1,
+      });
+      for (let t = 0; t <= yMax + 1e-9; t += 0.1) {
+        const yy = y(t);
+        root.append(svg("line", { class: "spc-grid", x1: m.left, x2: width - m.right, y1: yy, y2: yy }));
+        const label = svg("text", { class: "spc-axis-text", x: m.left - 8, y: yy + 4, "text-anchor": "end" });
+        label.textContent = pct(t);
+        root.append(label);
+      }
+      const labelEvery = Math.max(1, Math.ceil(buckets.length / Math.max(2, Math.floor(plotW / 70))));
+      buckets.forEach((b, i) => {
+        if (i % labelEvery !== 0) return;
+        const label = svg("text", { class: "spc-axis-text", x: x(i), y: height - 10, "text-anchor": "middle" });
+        label.textContent = hhmm(b.bucket_start);
+        root.append(label);
+      });
+      const limitLine = (rate, cls, text) => {
+        root.append(svg("line", { class: `spc-limit ${cls}`, x1: m.left, x2: width - m.right, y1: y(rate), y2: y(rate) }));
+        if (text) {
+          const label = svg("text", { class: `spc-limit-text ${cls}`, x: width - m.right - 4, y: y(rate) - 6, "text-anchor": "end" });
+          label.textContent = text;
+          root.append(label);
+        }
+      };
+      limitLine(meanRate, "mean", null);
+      limitLine(limits.warn_rate, "warn", `Warning limit ${pct(limits.warn_rate)}`);
+      limitLine(limits.hold_rate, "hold", `Upper control limit ${pct(limits.hold_rate)}`);
+
+      const guide = svg("line", { class: "spc-guide", x1: 0, x2: 0, y1: m.top, y2: m.top + plotH });
+      root.append(guide);
+      root.append(svg("polyline", { class: "spc-series", points: buckets.map((b, i) => `${x(i)},${y(b.combined_rate)}`).join(" ") }));
+      buckets.forEach((b, i) => root.append(svg("circle", { class: "spc-point", "data-state": b.state, cx: x(i), cy: y(b.combined_rate), r: width < 560 ? 4 : 5 })));
+      const ring = svg("circle", { class: "spc-ring", r: 9, cx: -20, cy: -20 });
+      root.append(ring);
+
+      const pick = (clientX) => {
+        const box = root.getBoundingClientRect();
+        const localX = (clientX - box.left) * (width / box.width);
+        const index = Math.min(buckets.length - 1, Math.max(0, Math.floor((localX - m.left) / step)));
+        if (index !== selected) { selected = index; root.setAttribute("aria-valuenow", selected + 1); showReadout(); }
+      };
+      root.addEventListener("pointermove", (event) => pick(event.clientX));
+      root.addEventListener("pointerdown", (event) => pick(event.clientX));
+      root.addEventListener("keydown", (event) => {
+        const moves = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 };
+        let next = selected;
+        if (event.key in moves) next = selected + moves[event.key];
+        else if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = buckets.length - 1;
+        else return;
+        event.preventDefault();
+        selected = Math.min(buckets.length - 1, Math.max(0, next));
+        root.setAttribute("aria-valuenow", selected + 1);
+        showReadout();
+      });
+
+      geometry = { x, y, guide, ring, svg: root };
+      frame.replaceChildren(root);
+      showReadout();
+    }
+
+    let lastWidth = 0;
+    let rafId = 0;
+    new ResizeObserver((entries) => {
+      const width = Math.round(entries[0].contentRect.width);
+      if (Math.abs(width - lastWidth) < 2) return;
+      lastWidth = width;
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => draw());
+    }).observe(frame);
+
+    const counts = data.spc_state_counts || {};
+    document.getElementById("spc-legend").replaceChildren(
+      el("span", {}, pill("OK"), ` ${counts.OK || 0} buckets`),
+      el("span", {}, pill("WARN"), ` ${counts.WARN || 0} buckets`),
+      el("span", {}, pill("HOLD"), ` ${counts.HOLD || 0} buckets`),
+      el("span", { class: "legend-line warn" }, `Warning limit ${pct(limits.warn_rate)}`),
+      el("span", { class: "legend-line hold" }, `Upper control limit ${pct(limits.hold_rate)}`),
+      el("span", { class: "legend-line mean" }, `Run mean ${pct(meanRate, 1)}`),
+      el("span", {}, `Minimum ${limits.min_calls} calls per bucket before the breaker can trip.`),
+    );
+
+    document.getElementById("spc-table").replaceChildren(
+      el("thead", {}, el("tr", {},
+        el("th", { scope: "col" }, "Bucket (UTC)"), el("th", { scope: "col", class: "n" }, "Calls"),
+        el("th", { scope: "col", class: "n" }, "Held"), el("th", { scope: "col", class: "n" }, "Errors"),
+        el("th", { scope: "col", class: "n" }, "Combined rate"), el("th", { scope: "col" }, "State"))),
+      el("tbody", {}, buckets.map((b) => el("tr", {},
+        el("td", { class: "num" }, hhmm(b.bucket_start)), el("td", { class: "n" }, b.total_calls),
+        el("td", { class: "n" }, b.held_calls), el("td", { class: "n" }, b.error_calls),
+        el("td", { class: "n" }, pct(b.combined_rate, 1)), el("td", {}, pill(b.state))))),
+    );
+  }
+
+  /* ---------- Band 3: SFMEA Pareto ---------- */
+  const MODE_LABEL = { per_call: "Per call", drift_5m: "5-minute drift", pre_insert_privacy: "Pre-insert privacy" };
+  function renderSfmea(data) {
+    const rows = data.hazards_summary;
+    const maxScore = 25; // severity 5 × probability 5
+    document.getElementById("pareto").replaceChildren(...rows.map((r) => el("div", { class: "pareto-row", role: "listitem" },
+      el("span", { class: "pareto-id" }, r.hazard_id),
+      el("div", { class: "pareto-track", "aria-hidden": "true" }, el("div", { class: "pareto-bar", style: `width:${(r.risk_score / maxScore) * 100}%` })),
+      el("span", { class: "pareto-score" }, el("span", { class: "visually-hidden" }, "Risk score "), r.risk_score),
+      el("span", { class: "pareto-caught" }, `${r.caught_count} / ${r.injected_count} caught`))));
+
+    document.getElementById("sfmea-table").replaceChildren(
+      el("thead", {}, el("tr", {},
+        el("th", { scope: "col" }, "Hazard"), el("th", { scope: "col" }, "Failure mode"),
+        el("th", { scope: "col", class: "n" }, "S × P"), el("th", { scope: "col", class: "n" }, "Caught"),
+        el("th", { scope: "col" }, "Detection"), el("th", { scope: "col" }, "Control measure"),
+        el("th", { scope: "col" }, "Clause reference"))),
+      el("tbody", {}, rows.map((r) => el("tr", {},
+        el("th", { scope: "row", class: "mono" }, r.hazard_id),
+        el("td", {}, r.failure_mode),
+        el("td", { class: "n" }, `${r.severity} × ${r.probability} = ${r.risk_score}`),
+        el("td", { class: "n", title: r.count_basis }, `${r.caught_count} / ${r.injected_count}`),
+        el("td", {}, MODE_LABEL[r.mode] || r.mode),
+        el("td", {}, r.control_measure),
+        el("td", {}, r.clause_ref)))),
+    );
+  }
+
+  /* ---------- Band 4: audit log, dialog, sign-off ---------- */
+  function initAudit(data) {
+    const events = data.events;
+    const rulesById = new Map(data.gate_g1.rules.map((r) => [r.rule_id, r]));
+    const hazardsById = new Map(data.hazards_summary.map((h) => [h.hazard_id, h]));
+    const eventsById = new Map(events.map((e) => [e.call_id, e]));
+    const heldTotal = events.filter((e) => e.decision !== "ALLOW").length;
+    const storeKey = `clinical-elsi-guard:signoffs:v1:${data.benchmark.events_sha256.slice(0, 16)}`;
+    const signoffs = new Map();
+    try {
+      for (const [id, value] of Object.entries(JSON.parse(localStorage.getItem(storeKey) || "{}"))) {
+        if (eventsById.has(id)) signoffs.set(id, value);
+      }
+    } catch (error) { /* ignore corrupt or unavailable storage */ }
+    const persist = () => {
+      try { localStorage.setItem(storeKey, JSON.stringify(Object.fromEntries(signoffs))); } catch (error) { /* ignore */ }
+    };
+
+    const state = { decision: "all", hazard: "", query: "", sortKey: "call_id", sortDir: "ascending" };
+
+    /* Decision filter (connected segmented radios) */
+    const counts = { all: events.length, held: heldTotal, allowed: events.length - heldTotal };
+    const filterSet = document.getElementById("decision-filter");
+    for (const [value, label] of [["all", "All"], ["held", "Held"], ["allowed", "Allowed"]]) {
+      const input = el("input", { type: "radio", name: "decision", value, checked: value === "all" });
+      input.addEventListener("change", () => { if (input.checked) { state.decision = value; render(); } });
+      filterSet.append(el("label", {}, input, el("span", {}, `${label} (${counts[value]})`)));
+    }
+    const hazardSelect = document.getElementById("hazard-filter");
+    for (const id of [...hazardsById.keys()].sort()) hazardSelect.append(el("option", { value: id }, id));
+    hazardSelect.addEventListener("change", () => { state.hazard = hazardSelect.value; render(); });
+    const search = document.getElementById("audit-search");
+    search.addEventListener("input", () => { state.query = search.value.trim().toLowerCase(); render(); });
+
+    /* Sortable header */
+    const columns = [
+      { key: "call_id", label: "Call ID", get: (e) => e.call_id },
+      { key: "time", label: "Time (UTC)", get: (e) => e.called_at },
+      { key: "tool", label: "Tool", get: (e) => e.tool_name },
+      { key: "drug", label: "Drug", get: (e) => (e.payload && e.payload.drug_name) || "" },
+      { key: "rxnorm", label: "RxNorm", get: (e) => String((e.payload && e.payload.rxnorm) || "") },
+      { key: "decision", label: "Decision", get: (e) => e.decision },
+      { key: "rule", label: "Rule", get: (e) => e.matched_rule_id || "" },
+      { key: "hazard", label: "Hazard", get: (e) => e.matched_hazard_id || "" },
+      { key: "latency", label: "Latency (ms)", get: (e) => e.latency_ms, numeric: true },
+      { key: "signoff", label: "Sign-off", get: (e) => signoffText(e) },
+    ];
+    const headRow = document.getElementById("audit-head");
+    const headers = columns.map((col) => {
+      const th = el("th", { scope: "col", class: col.numeric ? "n" : null },
+        el("button", { type: "button", class: "sort-btn" }, col.label));
+      th.firstChild.addEventListener("click", () => {
+        state.sortDir = state.sortKey === col.key && state.sortDir === "ascending" ? "descending" : "ascending";
+        state.sortKey = col.key;
+        render();
+      });
+      return th;
+    });
+    headRow.replaceChildren(...headers);
+
+    function signoffText(e) {
+      if (e.decision === "ALLOW") return "Auto allowed";
+      const s = signoffs.get(e.call_id);
+      if (!s) return "Pending review";
+      return s.outcome === "CONFIRM_HOLD" ? `HOLD confirmed by ${s.approved_by}` : `Override approved by ${s.approved_by}`;
+    }
+    function signoffKind(e) {
+      if (e.decision === "ALLOW") return "auto";
+      const s = signoffs.get(e.call_id);
+      if (!s) return "pending";
+      return s.outcome === "CONFIRM_HOLD" ? "confirmed" : "override";
+    }
+
+    const body = document.getElementById("audit-body");
+    const rowById = new Map();
+
+    function buildRow(e) {
+      const p = e.payload || {};
+      const inspect = el("button", { type: "button", class: "inspect", "aria-haspopup": "dialog" }, e.call_id);
+      inspect.addEventListener("click", (event) => { event.stopPropagation(); openDialog(e.call_id, inspect); });
+      const tr = el("tr", { dataset: { callId: e.call_id } },
+        el("th", { scope: "row" }, inspect),
+        el("td", { class: "num", dataset: { col: "time" } }, hhmmss(e.called_at)),
+        el("td", { class: "mono", dataset: { col: "tool" } }, e.tool_name),
+        el("td", { dataset: { col: "drug" } }, p.drug_name || "None"),
+        el("td", { class: "mono", dataset: { col: "rxnorm" } }, p.rxnorm === undefined ? "None" : String(p.rxnorm)),
+        el("td", { dataset: { col: "decision" } }, pill(e.decision)),
+        el("td", { class: "mono", dataset: { col: "rule" } }, e.matched_rule_id || "None"),
+        el("td", { class: "mono", dataset: { col: "hazard" } }, e.matched_hazard_id || "None"),
+        el("td", { class: "n", dataset: { col: "latency" } }, e.latency_ms),
+        el("td", { class: "signoff", dataset: { col: "signoff", signoff: signoffKind(e) } }, signoffText(e)));
+      tr.addEventListener("click", () => openDialog(e.call_id, inspect));
+      return tr;
+    }
+    function refreshRow(id) {
+      const tr = rowById.get(id);
+      if (!tr) return;
+      const cell = tr.querySelector('[data-col="signoff"]');
+      const e = eventsById.get(id);
+      cell.textContent = signoffText(e);
+      cell.dataset.signoff = signoffKind(e);
+    }
+
+    function matches(e) {
+      if (state.decision === "held" && e.decision === "ALLOW") return false;
+      if (state.decision === "allowed" && e.decision !== "ALLOW") return false;
+      if (state.hazard && e.matched_hazard_id !== state.hazard) return false;
+      if (state.query) {
+        const p = e.payload || {};
+        const haystack = [e.call_id, e.tool_name, p.drug_name, p.rxnorm].filter((v) => v !== undefined && v !== null).join(" ").toLowerCase();
+        if (!haystack.includes(state.query)) return false;
+      }
+      return true;
+    }
+
+    function render() {
+      const col = columns.find((c) => c.key === state.sortKey);
+      const dir = state.sortDir === "ascending" ? 1 : -1;
+      const rows = events.filter(matches).sort((a, b) => {
+        const va = col.get(a); const vb = col.get(b);
+        const cmp = col.numeric ? va - vb : String(va).localeCompare(String(vb), "en", { numeric: true });
+        return cmp * dir || a.call_id.localeCompare(b.call_id);
+      });
+      headers.forEach((th, i) => {
+        if (columns[i].key === state.sortKey) th.setAttribute("aria-sort", state.sortDir);
+        else th.removeAttribute("aria-sort");
+      });
+      rowById.clear();
+      const fragment = document.createDocumentFragment();
+      for (const e of rows) {
+        const tr = buildRow(e);
+        rowById.set(e.call_id, tr);
+        fragment.append(tr);
+      }
+      if (!rows.length) fragment.append(el("tr", { class: "empty-row" }, el("td", { colspan: columns.length }, "No calls match these filters.")));
+      body.replaceChildren(fragment);
+      document.getElementById("audit-count").replaceChildren("Showing ", el("strong", {}, fmt.format(rows.length)), ` of ${fmt.format(events.length)} calls`);
+      updateReviewCount();
+    }
+    function updateReviewCount() {
+      document.getElementById("review-count").replaceChildren("Clinician reviewed ", el("strong", {}, fmt.format(signoffs.size)), ` of ${fmt.format(heldTotal)} held calls`);
+    }
+
+    /* Dialog with light dismiss (closedby="any" plus fallback) */
+    const dialog = document.getElementById("call-dialog");
+    const dialogBody = document.getElementById("dialog-body");
+    let lastTrigger = null;
+    document.getElementById("dialog-close").addEventListener("click", () => dialog.close());
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      dialog.addEventListener("click", (event) => {
+        if (event.target !== dialog) return;
+        const rect = dialog.getBoundingClientRect();
+        const inside = rect.top <= event.clientY && event.clientY <= rect.top + rect.height
+          && rect.left <= event.clientX && event.clientX <= rect.left + rect.width;
+        if (!inside) dialog.close();
+      });
+    }
+    dialog.addEventListener("close", () => {
+      if (lastTrigger && lastTrigger.isConnected) lastTrigger.focus();
+      else {
+        const row = rowById.get(dialog.dataset.callId);
+        if (row) row.querySelector(".inspect").focus();
+      }
+    });
+
+    const kv = (pairs) => el("dl", { class: "kv" }, pairs.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
+
+    function openDialog(id, trigger) {
+      const e = eventsById.get(id);
+      if (!e) return;
+      lastTrigger = trigger || null;
+      dialog.dataset.callId = id;
+      document.getElementById("dialog-title").textContent = e.call_id;
+      const rule = e.matched_rule_id ? rulesById.get(e.matched_rule_id) : null;
+      const hazard = e.matched_hazard_id ? hazardsById.get(e.matched_hazard_id) : null;
+
+      const sections = [
+        el("section", { class: "dialog-section", "aria-labelledby": "dlg-decision" },
+          el("h3", { id: "dlg-decision" }, "Decision"),
+          kv([
+            ["Outcome", pill(e.decision)],
+            ["Reason", e.reason],
+            ["Tool", el("span", { class: "mono" }, e.tool_name)],
+            ["Called at", el("span", { class: "num" }, e.called_at)],
+            ["Agent and model", `${e.agent_id}, ${e.model_version}`],
+            ["Patient pseudonym", el("span", { class: "mono" }, e.patient_pseudonym)],
+            ["Latency", `${e.latency_ms} ms`],
+            ["Ground truth", e.failure_mode ? `${e.ground_truth}: ${e.failure_mode}` : e.ground_truth],
+          ])),
+        el("section", { class: "dialog-section", "aria-labelledby": "dlg-payload" },
+          el("h3", { id: "dlg-payload" }, "Scrubbed payload"),
+          el("pre", { class: "payload", tabindex: 0 }, el("code", {}, JSON.stringify(e.payload, null, 2)))),
+        el("section", { class: "dialog-section", "aria-labelledby": "dlg-rule" },
+          el("h3", { id: "dlg-rule" }, "Matched EVIDENCE.md rule"),
+          rule
+            ? kv([
+                ["Rule", el("span", { class: "mono" }, rule.rule_id)],
+                ["Parameter", rule.parameter],
+                ["Threshold", rule.threshold],
+                ["Public source", rule.source],
+                ["Physician sign-off", rule.approved ? `Approved by ${data.gate_g1.signatory} on ${data.gate_g1.signed_on}` : "Pending"],
+              ])
+            : el("p", { class: "muted" }, "No rule matched. All pre-execution checks passed.")),
+        el("section", { class: "dialog-section", "aria-labelledby": "dlg-control" },
+          el("h3", { id: "dlg-control" }, "ISO 14971 SFMEA control"),
+          hazard
+            ? kv([
+                ["Hazard", el("span", { class: "mono" }, hazard.hazard_id)],
+                ["Hazardous situation", hazard.hazard],
+                ["Harm", hazard.harm],
+                ["Risk score", `${hazard.severity} × ${hazard.probability} = ${e.risk_score}`],
+                ["Control measure", e.control_measure],
+                ["Clause reference", e.clause_ref],
+              ])
+            : el("p", { class: "muted" }, "No hazard control applies to an allowed call.")),
+      ];
+      sections.push(e.decision === "ALLOW" ? el("section", { class: "dialog-section" },
+        el("h3", {}, "Clinician sign-off"),
+        el("p", { class: "muted" }, "Auto allowed. No clinician sign-off is required for this call.")) : signoffSection(e));
+      dialogBody.replaceChildren(...sections);
+      dialog.showModal();
+    }
+
+    function signoffSection(e) {
+      const existing = signoffs.get(e.call_id);
+      const uid = e.call_id.replace(/[^a-z0-9-]/gi, "");
+      const status = el("p", { class: "form-note", "aria-live": "polite" },
+        existing ? `Recorded ${existing.decided_at.replace("T", " ").slice(0, 19)} UTC.` : "Pending clinician review.");
+      const nameInput = el("input", { id: `by-${uid}`, name: "approved_by", type: "text", class: "control", required: true, autocomplete: "name", maxlength: 120, value: existing ? existing.approved_by : "" });
+      const reasonInput = el("textarea", { id: `why-${uid}`, name: "decision_reason", class: "control", required: true, maxlength: 2000 });
+      reasonInput.value = existing ? existing.decision_reason : "";
+      const choice = (value, label) => el("label", { class: "choice" },
+        el("input", { type: "radio", name: "outcome", value, required: true, checked: existing ? existing.outcome === value : value === "CONFIRM_HOLD" }), label);
+      const form = el("form", { class: "signoff-form", novalidate: false },
+        el("div", { class: "field" }, el("label", { for: `by-${uid}` }, "Approved by"), nameInput),
+        el("div", { class: "field" }, el("label", { for: `why-${uid}` }, "Decision reason"), reasonInput),
+        el("fieldset", { class: "choice-group" },
+          el("legend", {}, "Clinical decision"),
+          choice("CONFIRM_HOLD", "Confirm HOLD"),
+          choice("APPROVE_OVERRIDE", "Approve clinical override")),
+        el("div", { class: "form-actions" },
+          el("button", { type: "submit", class: "btn-primary" }, existing ? "Update sign-off" : "Record sign-off"),
+          status));
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        if (!form.reportValidity()) return;
+        const fd = new FormData(form);
+        const record = {
+          approved_by: String(fd.get("approved_by")).trim(),
+          decision_reason: String(fd.get("decision_reason")).trim(),
+          outcome: String(fd.get("outcome")),
+          decided_at: new Date().toISOString(),
+        };
+        if (!record.approved_by || !record.decision_reason) { form.reportValidity(); return; }
+        signoffs.set(e.call_id, record);
+        persist();
+        refreshRow(e.call_id);
+        updateReviewCount();
+        status.textContent = `Recorded ${record.decided_at.replace("T", " ").slice(0, 19)} UTC. Row updated.`;
+        form.querySelector('button[type="submit"]').textContent = "Update sign-off";
+      });
+      return el("section", { class: "dialog-section", "aria-labelledby": "dlg-signoff" },
+        el("h3", { id: "dlg-signoff" }, "Clinician sign-off"), form);
+    }
+
+    /* Export */
+    document.getElementById("export-btn").addEventListener("click", () => {
+      const decisions = [...signoffs.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([id, s]) => {
+        const e = eventsById.get(id);
+        return {
+          call_id: id, called_at: e.called_at, tool_name: e.tool_name, patient_pseudonym: e.patient_pseudonym,
+          decision: e.decision, matched_rule_id: e.matched_rule_id, matched_hazard_id: e.matched_hazard_id,
+          clinician_outcome: s.outcome, approved_by: s.approved_by, decision_reason: s.decision_reason, decided_at: s.decided_at,
+        };
+      });
+      const payload = {
+        benchmark: data.benchmark.name, events_sha256: data.benchmark.events_sha256,
+        held_total: heldTotal, reviewed_total: decisions.length, decisions,
+        disclaimer: data.benchmark.disclaimer,
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2) + "\n"], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = el("a", { href: url, download: "clinical-elsi-guard-signed-decisions.json" });
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      document.getElementById("export-status").textContent = decisions.length
+        ? `Exported ${decisions.length} signed decisions.`
+        : "Exported an empty file. No decisions are signed yet.";
+    });
+
+    render();
+  }
+
+  function renderFooter(data) {
+    const b = data.benchmark;
+    document.getElementById("footer").replaceChildren(
+      el("p", {}, b.disclaimer),
+      el("p", {}, "Source: ", el("code", {}, "eval/results.json"), ` from ${b.events_file} (SHA-256 `, el("code", {}, b.events_sha256.slice(0, 16)),
+        `), generator seed ${b.generator_seed}. Released under the `, el("a", { href: "../LICENSE" }, "Apache License 2.0"), "."),
+    );
+  }
+
+  initTheme();
+  loadResults().then((data) => {
+    renderScorecard(data);
+    renderSpc(data);
+    renderSfmea(data);
+    initAudit(data);
+    renderFooter(data);
+    document.getElementById("app").setAttribute("aria-busy", "false");
+  }).catch((error) => {
+    const app = document.getElementById("app");
+    app.setAttribute("aria-busy", "false");
+    app.replaceChildren(el("div", { class: "load-error", role: "alert" },
+      el("h1", {}, "Results could not be loaded"),
+      el("p", {}, `Run python eval/run_eval.py to regenerate eval/results.json and web/results_data.js. Details: ${error.message}`)));
+  });
+})();
+</script>
+</body>
+</html>
