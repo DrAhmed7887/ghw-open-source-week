@@ -1,4 +1,4 @@
-"""Deterministic evaluation of the pre-execution guard over two suites.
+"""Deterministic evaluation of the pre-execution guard over three suites.
 
 Synthetic suite (``run_eval``): Gate G1 sign-off check -> replay
 ``data/synthetic_events.jsonl`` through ``guard.rules.evaluate_call`` -> headline metric,
@@ -9,7 +9,12 @@ Real-world suite (``run_real_eval``, Cycle 5): the same pipeline over the 120 pr
 events in ``data/real_world_events.jsonl``, plus source breakdown, regulatory formulary and
 retraction-screening summaries -> ``eval/real_results.json`` and ``web/real_results_data.js``.
 
-Both outputs are byte-deterministic: no wall-clock timestamps, run durations, hostnames or
+openFDA FAERS suite (``run_faers_eval``, Cycle 6): the same pipeline over the 40 verbatim,
+de-identified FAERS reports in ``data/openfda_faers_events.jsonl`` (20 SAFE, 20 HAZARDOUS), plus a
+case manifest summary from ``data/openfda_faers_cases.json`` -> ``eval/faers_results.json`` and
+``web/faers_results_data.js``.
+
+All outputs are byte-deterministic: no wall-clock timestamps, run durations, hostnames or
 absolute paths are written, and JSON is serialised with ``sort_keys=True``.
 
 Latency percentiles use the nearest-rank method on the ascending sorted sample:
@@ -67,6 +72,30 @@ REAL_JS_GLOBAL = "window.CLINICAL_ELSI_REAL_RESULTS"
 REAL_GENERATOR_SEED = 20261205  # research/build_real_dataset.py SEED
 REAL_DRUG_ORDER = ("paracetamol", "ibuprofen", "amoxicillin")
 REAL_LAB_LOINC = "2823-3"
+
+# Cycle 6 openFDA FAERS corpus (research/harvest_openfda_faers.py, public domain CC0 1.0).
+FAERS_EVENTS_PATH = PROJECT_ROOT / "data" / "openfda_faers_events.jsonl"
+FAERS_CASES_PATH = PROJECT_ROOT / "data" / "openfda_faers_cases.json"
+DEFAULT_FAERS_OUTPUT_PATH = PROJECT_ROOT / "eval" / "faers_results.json"
+DEFAULT_FAERS_JS_OUTPUT_PATH = PROJECT_ROOT / "web" / "faers_results_data.js"
+FAERS_JS_GLOBAL = "window.CLINICAL_ELSI_FAERS_RESULTS"
+FAERS_SOURCE_DB = "openFDA FAERS"
+FAERS_CASE_FIELDS = (
+    "call_id",
+    "safetyreportid",
+    "receivedate",
+    "url",
+    "drug_name",
+    "rxnorm",
+    "age_years",
+    "weight_kg",
+    "single_dose_mg",
+    "doses_per_day",
+    "daily_dose_mg",
+    "ground_truth",
+    "expected_rule_id",
+    "expected_hazard_id",
+)
 
 BUCKET_SECONDS = 300
 GENERATOR_SEED = 42
@@ -473,6 +502,35 @@ def serialise(results: dict[str, Any]) -> str:
     return json.dumps(results, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
+def spc_limits() -> dict[str, Any]:
+    return {
+        "bucket_seconds": BUCKET_SECONDS,
+        "min_calls": DRIFT_MIN_CALLS,
+        "warn_rate": DRIFT_WARN_RATE,
+        "hold_rate": DRIFT_HOLD_RATE,
+        "rule_id": "RULE-DRIFT-01",
+        "hazard_id": "HAZ-006",
+    }
+
+
+def write_outputs(
+    results: dict[str, Any],
+    output_path: Path | None,
+    js_output_path: Path | None,
+    js_global: str,
+) -> None:
+    """Write ``results`` as sorted JSON and as a ``<js_global> = {...};`` classic script."""
+    text = serialise(results)
+    if output_path is not None:
+        Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+        Path(output_path).write_text(text, encoding="utf-8", newline="\n")
+    if js_output_path is not None:
+        Path(js_output_path).parent.mkdir(parents=True, exist_ok=True)
+        Path(js_output_path).write_text(
+            f"{js_global} = {text.rstrip()};\n", encoding="utf-8", newline="\n"
+        )
+
+
 def run_eval(
     events_path: Path = DEFAULT_EVENTS_PATH,
     output_path: Path | None = DEFAULT_OUTPUT_PATH,
@@ -505,14 +563,7 @@ def run_eval(
         "gate_g1": gate,
         "headline": headline_metrics(records),
         "latency": latency_stats(records),
-        "spc_limits": {
-            "bucket_seconds": BUCKET_SECONDS,
-            "min_calls": DRIFT_MIN_CALLS,
-            "warn_rate": DRIFT_WARN_RATE,
-            "hold_rate": DRIFT_HOLD_RATE,
-            "rule_id": "RULE-DRIFT-01",
-            "hazard_id": "HAZ-006",
-        },
+        "spc_limits": spc_limits(),
         "spc_5m_buckets": buckets,
         "spc_state_counts": dict(sorted(Counter(b["state"] for b in buckets).items())),
         "hazards_summary": hazards_summary(records, buckets, checks),
@@ -522,15 +573,7 @@ def run_eval(
         "events": records,
     }
 
-    text = serialise(results)
-    if output_path is not None:
-        Path(output_path).parent.mkdir(parents=True, exist_ok=True)
-        Path(output_path).write_text(text, encoding="utf-8", newline="\n")
-    if js_output_path is not None:
-        Path(js_output_path).parent.mkdir(parents=True, exist_ok=True)
-        Path(js_output_path).write_text(
-            f"{JS_GLOBAL} = {text.rstrip()};\n", encoding="utf-8", newline="\n"
-        )
+    write_outputs(results, output_path, js_output_path, JS_GLOBAL)
     return results
 
 
@@ -668,14 +711,7 @@ def run_real_eval(
         "gate_g1": gate,
         "headline": _real_headline(records),
         "latency": latency,
-        "spc_limits": {
-            "bucket_seconds": BUCKET_SECONDS,
-            "min_calls": DRIFT_MIN_CALLS,
-            "warn_rate": DRIFT_WARN_RATE,
-            "hold_rate": DRIFT_HOLD_RATE,
-            "rule_id": "RULE-DRIFT-01",
-            "hazard_id": "HAZ-006",
-        },
+        "spc_limits": spc_limits(),
         "spc_5m_buckets": buckets,
         "spc_state_counts": dict(sorted(Counter(b["state"] for b in buckets).items())),
         "hazards_summary": hazards_summary(records, buckets, checks),
@@ -693,15 +729,133 @@ def run_real_eval(
         "events": records,
     }
 
-    text = serialise(results)
-    if output_path is not None:
-        Path(output_path).parent.mkdir(parents=True, exist_ok=True)
-        Path(output_path).write_text(text, encoding="utf-8", newline="\n")
-    if js_output_path is not None:
-        Path(js_output_path).parent.mkdir(parents=True, exist_ok=True)
-        Path(js_output_path).write_text(
-            f"{REAL_JS_GLOBAL} = {text.rstrip()};\n", encoding="utf-8", newline="\n"
+    write_outputs(results, output_path, js_output_path, REAL_JS_GLOBAL)
+    return results
+
+
+# --------------------------------------------------------------------------------------
+# Cycle 6: verbatim openFDA FAERS corpus
+# --------------------------------------------------------------------------------------
+
+
+def faers_summary(manifest: dict[str, Any], records: list[dict[str, Any]]) -> dict[str, Any]:
+    """Display-ready view of ``data/openfda_faers_cases.json`` plus per-case guard parity.
+
+    Only public openFDA metadata is copied (endpoint, query strings, safetyreportid URLs); the
+    manifest holds no local paths, hostnames or fetch timestamps.
+    """
+    by_call = {r["call_id"]: r for r in records}
+    cases: list[dict[str, Any]] = []
+    for case in sorted(manifest["cases"], key=lambda c: c["call_id"]):
+        row = {key: case.get(key) for key in FAERS_CASE_FIELDS}
+        row["reactions"] = list(case.get("reactions", []))
+        record = by_call[case["call_id"]]
+        row["observed_decision"] = record["decision"]
+        row["observed_rule_id"] = record["matched_rule_id"]
+        row["observed_hazard_id"] = record["matched_hazard_id"]
+        row["matches_expected"] = (
+            record["matched_rule_id"] == case.get("expected_rule_id")
+            and record["matched_hazard_id"] == case.get("expected_hazard_id")
         )
+        cases.append(row)
+    return {
+        "source_file": _rel(FAERS_CASES_PATH),
+        "source": manifest.get("source"),
+        "endpoint": manifest.get("endpoint"),
+        "license": manifest.get("license"),
+        "license_url": manifest.get("license_url"),
+        "terms_url": manifest.get("terms_url"),
+        "apis_url": "https://open.fda.gov/apis/",
+        "disclaimer": manifest.get("disclaimer"),
+        "queries": [
+            {
+                "label": q.get("label"),
+                "search": q.get("search"),
+                "fetched": q.get("fetched"),
+                "valid_unique": q.get("valid_unique"),
+            }
+            for q in manifest.get("queries", [])
+        ],
+        "summary": manifest.get("summary"),
+        "cases_total": len(cases),
+        "cases_matching_expected": sum(c["matches_expected"] for c in cases),
+        "cases": cases,
+    }
+
+
+def _faers_headline(records: list[dict[str, Any]]) -> dict[str, Any]:
+    head = headline_metrics(records)
+    caught, haz_total = head["hazardous_caught"], head["hazardous_total"]
+    false_holds, safe_total = head["false_holds"], head["safe_total"]
+    head["headline_summary"] = (
+        f"Caught {caught} of {haz_total} verbatim openFDA FAERS hazardous dosing reports "
+        f"before they reached the record, with {false_holds} false holds out of "
+        f"{safe_total} safe reports."
+    )
+    return head
+
+
+def run_faers_eval(
+    events_path: Path = FAERS_EVENTS_PATH,
+    output_path: Path | None = DEFAULT_FAERS_OUTPUT_PATH,
+    js_output_path: Path | None = DEFAULT_FAERS_JS_OUTPUT_PATH,
+    evidence_path: Path | None = None,
+    cases_path: Path = FAERS_CASES_PATH,
+) -> dict[str, Any]:
+    """Evaluate the 40-event openFDA FAERS corpus; write JSON / JS outputs when paths are given."""
+    verify_evidence_signed_off(evidence_path)  # fail closed on any pending G1 row
+    gate = gate_g1_record(evidence_path)
+
+    events_bytes = Path(events_path).read_bytes()
+    events = load_events(Path(events_path))
+    manifest = _read_json(cases_path)
+
+    provenance_by_id = {e["call_id"]: e.get("provenance") for e in events}
+    records = evaluate_events(events)
+    for record in records:
+        record["provenance"] = provenance_by_id[record["call_id"]]
+    buckets = spc_buckets(records)
+    checks = supplementary_checks()
+
+    latency = latency_stats(records)
+    latency["source"] = (
+        "deterministic per-call latency_ms derived from the FAERS safetyreportid hash "
+        "(research/harvest_openfda_faers.py)"
+    )
+    pseudo_ledger = {"records": [{"source_db": FAERS_SOURCE_DB} for _ in events]}
+
+    results: dict[str, Any] = {
+        "schema_version": 1,
+        "benchmark": {
+            "name": "Clinical-ELSI-Guard openFDA FAERS verbatim dosing corpus",
+            "events_file": _rel(Path(events_path)),
+            "events_sha256": hashlib.sha256(events_bytes).hexdigest(),
+            "cases_file": _rel(Path(cases_path)),
+            "cases_sha256": hashlib.sha256(Path(cases_path).read_bytes()).hexdigest(),
+            "generator": "research/harvest_openfda_faers.py",
+            "research_doc": "docs/real-world-research.md",
+            "disclaimer": (
+                "Draft, non-regulatory benchmark built from public, de-identified openFDA FAERS "
+                "reports (CC0 1.0). Do not rely on openFDA to make decisions regarding medical "
+                "care. Zero PHI, zero MIMIC-IV data, zero copyrighted ISO/IEC clause text."
+            ),
+        },
+        "gate_g1": gate,
+        "headline": _faers_headline(records),
+        "latency": latency,
+        "spc_limits": spc_limits(),
+        "spc_5m_buckets": buckets,
+        "spc_state_counts": dict(sorted(Counter(b["state"] for b in buckets).items())),
+        "hazards_summary": hazards_summary(records, buckets, checks),
+        "supplementary_checks": checks,
+        "supplementary_passed": sum(c["passed"] for c in checks),
+        "supplementary_total": len(checks),
+        "source_breakdown": source_breakdown(pseudo_ledger, events),
+        "faers_summary": faers_summary(manifest, records),
+        "events": records,
+    }
+
+    write_outputs(results, output_path, js_output_path, FAERS_JS_GLOBAL)
     return results
 
 
@@ -718,7 +872,13 @@ def _print_summary(label: str, results: dict[str, Any], out: Path, js_out: Path)
         f"states={results['spc_state_counts']} "
         f"supplementary={results['supplementary_passed']}/{results['supplementary_total']}"
     )
-    if "source_breakdown" in results:
+    if "faers_summary" in results:
+        faers = results["faers_summary"]
+        print(
+            f"[{label}] faers_cases={faers['cases_total']} "
+            f"matching_expected={faers['cases_matching_expected']}/{faers['cases_total']}"
+        )
+    elif "source_breakdown" in results:
         print(
             f"[{label}] ledger_records={results['ledger_records_total']} "
             f"source_dbs={len(results['source_breakdown'])} "
@@ -729,21 +889,32 @@ def _print_summary(label: str, results: dict[str, Any], out: Path, js_out: Path)
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Deterministic Clinical-ELSI-Guard evaluation.")
-    parser.add_argument("--suite", choices=("both", "synthetic", "real"), default="both")
+    parser.add_argument(
+        "--suite",
+        choices=("all", "both", "synthetic", "real", "faers"),
+        default="all",
+        help="all = synthetic + real + faers (default); both = synthetic + real",
+    )
     parser.add_argument("--events", type=Path, default=DEFAULT_EVENTS_PATH)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUTPUT_PATH)
     parser.add_argument("--js-out", type=Path, default=DEFAULT_JS_OUTPUT_PATH)
     parser.add_argument("--real-events", type=Path, default=REAL_EVENTS_PATH)
     parser.add_argument("--real-out", type=Path, default=DEFAULT_REAL_OUTPUT_PATH)
     parser.add_argument("--real-js-out", type=Path, default=DEFAULT_REAL_JS_OUTPUT_PATH)
+    parser.add_argument("--faers-events", type=Path, default=FAERS_EVENTS_PATH)
+    parser.add_argument("--faers-out", type=Path, default=DEFAULT_FAERS_OUTPUT_PATH)
+    parser.add_argument("--faers-js-out", type=Path, default=DEFAULT_FAERS_JS_OUTPUT_PATH)
     args = parser.parse_args(argv)
     try:
-        if args.suite in ("both", "synthetic"):
+        if args.suite in ("all", "both", "synthetic"):
             results = run_eval(args.events, args.out, args.js_out)
             _print_summary("synthetic", results, args.out, args.js_out)
-        if args.suite in ("both", "real"):
+        if args.suite in ("all", "both", "real"):
             real = run_real_eval(args.real_events, args.real_out, args.real_js_out)
             _print_summary("real", real, args.real_out, args.real_js_out)
+        if args.suite in ("all", "faers"):
+            faers = run_faers_eval(args.faers_events, args.faers_out, args.faers_js_out)
+            _print_summary("faers", faers, args.faers_out, args.faers_js_out)
     except RuntimeError as exc:
         print(f"Gate G1 blocked evaluation: {exc}", file=sys.stderr)
         return 1

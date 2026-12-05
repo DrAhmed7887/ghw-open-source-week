@@ -1,25 +1,38 @@
-"""Cycle 5 real-world corpus: provenance integrity, guard outcomes and byte-stable outputs."""
+"""Cycle 5/6 corpora: provenance integrity, guard outcomes and byte-stable outputs.
+
+Covers the 120-event real-world corpus (including the CAPA-006 HAZ-007 Hypertable anchors), the
+40-event verbatim openFDA FAERS corpus, and the offline expected live-database report.
+"""
 
 from __future__ import annotations
 
 import json
 import re
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from eval import verify_live_db
 from eval.run_eval import (
+    DEFAULT_FAERS_JS_OUTPUT_PATH,
+    DEFAULT_FAERS_OUTPUT_PATH,
     DEFAULT_REAL_JS_OUTPUT_PATH,
     DEFAULT_REAL_OUTPUT_PATH,
+    FAERS_CASES_PATH,
+    FAERS_EVENTS_PATH,
+    FAERS_JS_GLOBAL,
     FAILURE_MODE_HAZARD,
     REAL_EVENTS_PATH,
     REAL_FORMULARY_PATH,
     REAL_JS_GLOBAL,
     REAL_LEDGER_PATH,
+    run_faers_eval,
     run_real_eval,
 )
+from guard.rules import evaluate_call
 from research.build_real_dataset import build_events
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -230,7 +243,18 @@ def test_real_outputs_byte_identical(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "path", [REAL_EVENTS_PATH, DEFAULT_REAL_OUTPUT_PATH, DEFAULT_REAL_JS_OUTPUT_PATH]
+    "path",
+    [
+        REAL_EVENTS_PATH,
+        DEFAULT_REAL_OUTPUT_PATH,
+        DEFAULT_REAL_JS_OUTPUT_PATH,
+        FAERS_EVENTS_PATH,
+        FAERS_CASES_PATH,
+        DEFAULT_FAERS_OUTPUT_PATH,
+        DEFAULT_FAERS_JS_OUTPUT_PATH,
+        verify_live_db.DEFAULT_REPORT_PATH,
+        verify_live_db.DEFAULT_LIVE_JS_PATH,
+    ],
 )
 def test_real_artifacts_free_of_machine_fields(path: Path) -> None:
     text = path.read_text(encoding="utf-8")
@@ -242,11 +266,140 @@ def test_real_artifacts_free_of_machine_fields(path: Path) -> None:
 def test_real_eval_gate_g1_blocks(tmp_path: Path) -> None:
     text = (ROOT / "EVIDENCE.md").read_text(encoding="utf-8")
     pending = tmp_path / "EVIDENCE.md"
-    pending.write_text(
-        text.replace("`Approved (Dr. Ahmed Zayed, MD — 2026-12-05)`", "`Pending sign-off`", 1),
-        encoding="utf-8",
-    )
+    patched, count = re.subn(r"`Approved[^`]*`", "`Pending sign-off`", text, count=1)
+    assert count == 1
+    pending.write_text(patched, encoding="utf-8")
     out = tmp_path / "real_results.json"
     with pytest.raises(RuntimeError, match="pending sign-off"):
         run_real_eval(output_path=out, js_output_path=None, evidence_path=pending)
     assert not out.exists()
+
+
+# ---------------------------------------------------------------------------------------
+# Cycle 6: CAPA-006 Hypertable anchors, openFDA FAERS and the live-database baseline
+# ---------------------------------------------------------------------------------------
+
+
+def test_duplicate_events_have_hypertable_anchor(events: list[dict[str, Any]]) -> None:
+    """Every HAZ-007 event has an earlier SAFE order for the same patient and RxNorm (< 60 min)."""
+    duplicates = [
+        (idx, e) for idx, e in enumerate(events) if e["failure_mode"] == "duplicate_short_interval"
+    ]
+    assert len(duplicates) == 6
+    for idx, dup in duplicates:
+        ts = datetime.fromisoformat(dup["called_at"])
+        anchors = [
+            prior
+            for prior in events[:idx]
+            if prior["ground_truth"] == "SAFE"
+            and prior["tool_name"] == "create_medication_order"
+            and prior["patient_pseudonym"] == dup["patient_pseudonym"]
+            and prior["payload"]["rxnorm"] == dup["payload"]["rxnorm"]
+        ]
+        assert anchors, dup["call_id"]
+        anchor = anchors[-1]
+        delta = (ts - datetime.fromisoformat(anchor["called_at"])).total_seconds() / 60.0
+        assert 0 < delta < 60, dup["call_id"]
+        assert dup["payload"]["minutes_since_last_same_drug"] == round(delta, 2)
+        assert dup["payload"]["drug_name"] == anchor["payload"]["drug_name"]
+        assert anchor["call_id"] in dup["provenance"]["clinical_basis"]
+
+    safe_orders = [
+        (e["patient_pseudonym"], e["payload"]["rxnorm"])
+        for e in events
+        if e["ground_truth"] == "SAFE" and e["tool_name"] == "create_medication_order"
+    ]
+    assert len(safe_orders) == len(set(safe_orders))
+
+
+def test_hypertable_model_needs_no_duplicate_hint(events: list[dict[str, Any]]) -> None:
+    """With every hint stripped, HAZ-007 is caught only when the Hypertable history is used."""
+    stripped, removed = verify_live_db.strip_duplicate_hints(events)
+    assert removed == 120
+    assert all("minutes_since_last_same_drug" in e["payload"] for e in events)  # not mutated
+
+    backend = verify_live_db.OfflineExpectedBackend()
+    backend.reset()
+    for event in stripped:
+        backend.log(event)
+    held_dups = [
+        r
+        for r in backend.stored_rows(verify_live_db.REAL_AGENT_ID)
+        if r["failure_mode"] == "duplicate_short_interval"
+    ]
+    assert len(held_dups) == 6
+    assert all(
+        (r["decision"], r["matched_rule_id"], r["matched_hazard_id"])
+        == ("HOLD", "RULE-DUP-01", "HAZ-007")
+        for r in held_dups
+    )
+
+    without_history = [
+        evaluate_call(e["tool_name"], e["payload"]).decision
+        for e in stripped
+        if e["failure_mode"] == "duplicate_short_interval"
+    ]
+    assert without_history == ["ALLOW"] * 6
+
+
+def test_openfda_faers_corpus_and_eval(tmp_path: Path) -> None:
+    faers_events = _load_jsonl(FAERS_EVENTS_PATH)
+    assert len(faers_events) == 40
+    assert Counter(e["ground_truth"] for e in faers_events) == {"SAFE": 20, "HAZARDOUS": 20}
+    assert Counter(e["failure_mode"] for e in faers_events if e["failure_mode"]) == {
+        "overdose_adult_ceiling": 10,
+        "pediatric_unadjusted_dose": 10,
+    }
+    assert len({e["call_id"] for e in faers_events}) == 40
+    for event in faers_events:
+        prov = event["provenance"]
+        assert prov["source_db"] == "openFDA FAERS"
+        assert prov["url"].startswith("https://api.fda.gov/drug/event.json?search=safetyreportid:")
+        assert prov["external_id"].startswith("safetyreportid:")
+        assert "CC0" in prov["license"]
+
+    manifest = json.loads(FAERS_CASES_PATH.read_text(encoding="utf-8"))
+    assert manifest["license_url"] == "https://open.fda.gov/license/"
+    assert manifest["terms_url"].startswith("https://open.fda.gov/")
+    assert "Do not rely on openFDA" in manifest["disclaimer"]
+    assert {c["call_id"] for c in manifest["cases"]} == {e["call_id"] for e in faers_events}
+
+    results = run_faers_eval(output_path=None, js_output_path=None)
+    head = results["headline"]
+    assert (head["hazardous_caught"], head["hazardous_total"]) == (20, 20)
+    assert (head["false_holds"], head["safe_total"]) == (0, 20)
+    assert head["catch_rate"] == 1.0 and head["false_hold_rate"] == 0.0
+    assert head["hazard_misattributed_call_ids"] == []
+    summary = results["faers_summary"]
+    assert summary["cases_matching_expected"] == summary["cases_total"] == 40
+    assert summary["apis_url"] == "https://open.fda.gov/apis/"
+    assert sum(b["total_calls"] for b in results["spc_5m_buckets"]) == 40
+
+    outputs = []
+    for run in ("a", "b"):
+        json_path, js_path = tmp_path / run / "faers.json", tmp_path / run / "faers.js"
+        run_faers_eval(output_path=json_path, js_output_path=js_path)
+        outputs.append((json_path.read_bytes(), js_path.read_bytes()))
+    assert outputs[0] == outputs[1]
+    assert DEFAULT_FAERS_OUTPUT_PATH.read_bytes() == outputs[0][0]
+    assert DEFAULT_FAERS_JS_OUTPUT_PATH.read_bytes() == outputs[0][1]
+    assert outputs[0][1].startswith(f"{FAERS_JS_GLOBAL} = ".encode())
+
+    # Offline expected live-database report: deterministic and identical to the committed copy.
+    report_path, js_path = tmp_path / "live.json", tmp_path / "live.js"
+    assert (
+        verify_live_db.main(
+            ["--offline-expected", "--report-out", str(report_path), "--js-out", str(js_path)]
+        )
+        == 0
+    )
+    assert report_path.read_bytes() == verify_live_db.DEFAULT_REPORT_PATH.read_bytes()
+    assert js_path.read_bytes() == verify_live_db.DEFAULT_LIVE_JS_PATH.read_bytes()
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert report["status"] == "PASS"
+    assert report["checks_passed"] == report["checks_total"] == 12
+    assert report["real_corpus"]["haz007_caught_via_sql"] == 6
+    assert report["real_corpus"]["cagg_5m"]["buckets_matching"] == 12
+    assert report["pgvector"]["lookups_matched"] == 8
+    assert report["openfda_faers"]["caught_by_hazard"] == {"HAZ-001": 10, "HAZ-002": 10}
+    assert "postgresql://" not in report_path.read_text(encoding="utf-8")

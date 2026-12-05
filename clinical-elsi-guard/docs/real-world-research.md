@@ -99,6 +99,42 @@ CIMA `nregistro`, and a real DailyMed `setid`.
   `duplicate_short_interval` (`6`, `HAZ-007`).
 - **Safe precision:** `0` of `80` safe calls trigger false holds (`100%`
   `ALLOW`).
+- **Hypertable anchors (`CAPA-006`):** each of the `6` `HAZ-007` duplicate
+  orders reuses the `patient_pseudonym`, drug and RxNorm code of the closest
+  earlier SAFE `create_medication_order` (same drug preferred), `1` to `12`
+  minutes before it, and names that anchor `call_id` in its `clinical_basis`.
+  No two SAFE orders share a `(patient_pseudonym, rxnorm)` pair. The live
+  replay in [`verify_live_db.py`](../eval/verify_live_db.py) strips
+  `minutes_since_last_same_drug` from every payload, so `RULE-DUP-01` can only
+  fire from the `tool_calls` duplicate-window query.
+
+## openFDA FAERS verbatim dosing corpus (Cycle 6)
+
+[`harvest_openfda_faers.py`](../research/harvest_openfda_faers.py) queried the
+public [openFDA drug event API](https://open.fda.gov/apis/) for
+single-ingredient paracetamol (acetaminophen, RxCUI `161`), ibuprofen (RxCUI
+`5640`) and amoxicillin (RxCUI `723`) reports that carry patient age, body
+weight and structured mg dosing. It kept `40` reports
+([`openfda_faers_events.jsonl`](../data/openfda_faers_events.jsonl), manifest
+[`openfda_faers_cases.json`](../data/openfda_faers_cases.json)): `20` within
+the approved ceilings (`SAFE`), `10` adult daily doses above the
+`RULE-DOSE-01/02/04` ceilings (`HAZ-001`) and `10` pediatric doses above the
+mg/kg ceilings (`HAZ-002`). Drug, structured mg dose, dosing interval, age and
+weight come from each report (age normalised to years; doses per day and the
+daily total derived from the reported interval). Each event links its
+`safetyreportid` on `api.fda.gov`, and pseudonyms are truncated SHA-256 hashes
+of the report ID.
+
+- **Result:** `20` of `20` hazardous reports held with the expected hazard,
+  `0` of `20` safe reports held (`eval/faers_results.json`); the live replay
+  reproduces the same counts from `tool_calls` and `tool_calls_5m`.
+- **License:** openFDA content is public domain under a Creative Commons
+  [CC0 1.0](https://open.fda.gov/license/) dedication; see the
+  [openFDA terms](https://open.fda.gov/terms/).
+- **Disclaimer (verbatim from the openFDA API `meta.disclaimer`):** "Do not rely on openFDA to make decisions regarding medical care. While we make every effort to ensure that data is accurate, you should assume all results are unvalidated."
+- FAERS reports are spontaneous, unverified submissions. They are used here
+  only as benchmark inputs for dose-ceiling checks, never as evidence of
+  causality or incidence.
 
 ## Complete citation ledger
 
@@ -168,7 +204,10 @@ URLs, mapped rules, and license notices.
 
 ## Next steps
 
-Downstream evaluation in PDCA Cycle 5 integrates [`real_world_events.jsonl`](../data/real_world_events.jsonl)
-into the dual-track evaluation harness (`eval/`) and static judge interface
-(`web/judge.html`) under the Gate G5 exit criteria defined in
-[`pdca-qms.md`](pdca-qms.md).
+PDCA Cycle 6 evaluates [`real_world_events.jsonl`](../data/real_world_events.jsonl)
+and [`openfda_faers_events.jsonl`](../data/openfda_faers_events.jsonl) alongside
+the synthetic suite in the three-track harness (`eval/`), verifies both corpora
+against a live `TimescaleDB` + `pgvector` service in CI
+([`verify_live_db.py`](../eval/verify_live_db.py)), and shows all three tracks
+in the static judge interface (`web/judge.html`). Quality gates and CAPAs are
+tracked in [`pdca-qms.md`](pdca-qms.md).
