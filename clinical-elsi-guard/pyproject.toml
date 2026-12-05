@@ -20,7 +20,7 @@ embeddings = ["sentence-transformers>=3.0"]
 dev = ["pytest>=8.0", "ruff>=0.6"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["eval", "guard", "mcp_server", "sim"]
+packages = ["eval", "guard", "mcp_server", "research", "sim"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

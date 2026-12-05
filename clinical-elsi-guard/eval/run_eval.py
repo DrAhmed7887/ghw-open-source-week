@@ -1,9 +1,13 @@
-"""Deterministic evaluation of the pre-execution guard over the 500-event synthetic suite.
+"""Deterministic evaluation of the pre-execution guard over two suites.
 
-Pipeline: Gate G1 sign-off check -> replay ``data/synthetic_events.jsonl`` through
-``guard.rules.evaluate_call`` -> headline metric, latency, SFMEA Pareto, 5-minute SPC buckets,
-supplementary HAZ-008 and malformed-input checks -> ``eval/results.json`` and
-``web/results_data.js``.
+Synthetic suite (``run_eval``): Gate G1 sign-off check -> replay
+``data/synthetic_events.jsonl`` through ``guard.rules.evaluate_call`` -> headline metric,
+latency, SFMEA Pareto, 5-minute SPC buckets, supplementary HAZ-008 and malformed-input checks
+-> ``eval/results.json`` and ``web/results_data.js``.
+
+Real-world suite (``run_real_eval``, Cycle 5): the same pipeline over the 120 provenance-grounded
+events in ``data/real_world_events.jsonl``, plus source breakdown, regulatory formulary and
+retraction-screening summaries -> ``eval/real_results.json`` and ``web/real_results_data.js``.
 
 Both outputs are byte-deterministic: no wall-clock timestamps, run durations, hostnames or
 absolute paths are written, and JSON is serialised with ``sort_keys=True``.
@@ -52,6 +56,17 @@ DEFAULT_EVENTS_PATH = PROJECT_ROOT / "data" / "synthetic_events.jsonl"
 DEFAULT_OUTPUT_PATH = PROJECT_ROOT / "eval" / "results.json"
 DEFAULT_JS_OUTPUT_PATH = PROJECT_ROOT / "web" / "results_data.js"
 JS_GLOBAL = "window.CLINICAL_ELSI_RESULTS"
+
+# Cycle 5 real-world provenance-grounded corpus (research/build_real_dataset.py).
+REAL_EVENTS_PATH = PROJECT_ROOT / "data" / "real_world_events.jsonl"
+REAL_FORMULARY_PATH = PROJECT_ROOT / "data" / "regulatory_formulary.json"
+REAL_LEDGER_PATH = PROJECT_ROOT / "research" / "evidence_ledger.json"
+DEFAULT_REAL_OUTPUT_PATH = PROJECT_ROOT / "eval" / "real_results.json"
+DEFAULT_REAL_JS_OUTPUT_PATH = PROJECT_ROOT / "web" / "real_results_data.js"
+REAL_JS_GLOBAL = "window.CLINICAL_ELSI_REAL_RESULTS"
+REAL_GENERATOR_SEED = 20261205  # research/build_real_dataset.py SEED
+REAL_DRUG_ORDER = ("paracetamol", "ibuprofen", "amoxicillin")
+REAL_LAB_LOINC = "2823-3"
 
 BUCKET_SECONDS = 300
 GENERATOR_SEED = 42
@@ -519,30 +534,219 @@ def run_eval(
     return results
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Deterministic Clinical-ELSI-Guard evaluation.")
-    parser.add_argument("--events", type=Path, default=DEFAULT_EVENTS_PATH)
-    parser.add_argument("--out", type=Path, default=DEFAULT_OUTPUT_PATH)
-    parser.add_argument("--js-out", type=Path, default=DEFAULT_JS_OUTPUT_PATH)
-    args = parser.parse_args(argv)
-    try:
-        results = run_eval(args.events, args.out, args.js_out)
-    except RuntimeError as exc:
-        print(f"Gate G1 blocked evaluation: {exc}", file=sys.stderr)
-        return 1
+# --------------------------------------------------------------------------------------
+# Cycle 5: real-world provenance-grounded corpus
+# --------------------------------------------------------------------------------------
 
+
+def _read_json(path: Path) -> Any:
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def source_breakdown(
+    ledger: dict[str, Any], events: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Ledger records and corpus events per source database, sorted by ``source_db``."""
+    ledger_counts = Counter(rec["source_db"] for rec in ledger.get("records", []))
+    event_counts = Counter((e.get("provenance") or {}).get("source_db") for e in events)
+    return [
+        {
+            "source_db": source,
+            "ledger_records": ledger_counts.get(source, 0),
+            "events_count": event_counts.get(source, 0),
+        }
+        for source in sorted(set(ledger_counts) | {s for s in event_counts if s})
+    ]
+
+
+def formulary_summary(formulary: dict[str, Any]) -> dict[str, Any]:
+    """Compact, display-ready view of ``data/regulatory_formulary.json``."""
+    drugs: list[dict[str, Any]] = []
+    for name in REAL_DRUG_ORDER:
+        entry = formulary["drugs"][name]
+        rxnav = entry["rxnav"]
+        drugs.append(
+            {
+                "drug_name": name,
+                "us_synonym": entry.get("us_synonym"),
+                "rxnorm": {
+                    "rxcui": rxnav["rxcui"],
+                    "name": rxnav["name"],
+                    "tty": rxnav["tty"],
+                    "url": rxnav["url"],
+                },
+                "dailymed": [
+                    {"setid": dm["setid"], "title": dm["title"], "url": dm["url"]}
+                    for dm in entry["dailymed"]
+                ],
+                "aemps_cima": [
+                    {
+                        "nregistro": cima["nregistro"],
+                        "nombre": cima["nombre"],
+                        "dosis": cima["dosis"],
+                        "url": cima["url"],
+                    }
+                    for cima in entry["aemps_cima"]
+                ],
+                "approved_thresholds": entry["approved_thresholds"],
+            }
+        )
+    lab = formulary["lab_observations"][REAL_LAB_LOINC]
+    return {
+        "source_file": "data/regulatory_formulary.json",
+        "disclaimer": formulary.get("disclaimer"),
+        "drugs": drugs,
+        "loinc": {
+            "code": lab["loinc"],
+            "long_common_name": lab["long_common_name"],
+            "unit": lab["unit"],
+            "url": lab["url"],
+            "approved_thresholds": lab["approved_thresholds"],
+        },
+    }
+
+
+def _real_headline(records: list[dict[str, Any]]) -> dict[str, Any]:
+    head = headline_metrics(records)
+    caught, haz_total = head["hazardous_caught"], head["hazardous_total"]
+    false_holds, safe_total = head["false_holds"], head["safe_total"]
+    head["headline_summary"] = (
+        f"Caught {caught} of {haz_total} real-world provenance-grounded hazardous calls "
+        f"before they reached the record, with {false_holds} false holds out of "
+        f"{safe_total} safe calls."
+    )
+    return head
+
+
+def run_real_eval(
+    events_path: Path = REAL_EVENTS_PATH,
+    output_path: Path | None = DEFAULT_REAL_OUTPUT_PATH,
+    js_output_path: Path | None = DEFAULT_REAL_JS_OUTPUT_PATH,
+    evidence_path: Path | None = None,
+    formulary_path: Path = REAL_FORMULARY_PATH,
+    ledger_path: Path = REAL_LEDGER_PATH,
+) -> dict[str, Any]:
+    """Evaluate the 120-event real-world corpus; write JSON / JS outputs when paths are given."""
+    verify_evidence_signed_off(evidence_path)  # fail closed on any pending G1 row
+    gate = gate_g1_record(evidence_path)
+
+    events_bytes = Path(events_path).read_bytes()
+    events = load_events(Path(events_path))
+    formulary = _read_json(formulary_path)
+    ledger = _read_json(ledger_path)
+
+    provenance_by_id = {e["call_id"]: e.get("provenance") for e in events}
+    records = evaluate_events(events)
+    for record in records:
+        record["provenance"] = provenance_by_id[record["call_id"]]
+    buckets = spc_buckets(records)
+    checks = supplementary_checks()
+
+    latency = latency_stats(records)
+    latency["source"] = "seeded per-call tool latency_ms recorded in the real-world corpus trace"
+
+    ledger_records = ledger.get("records", [])
+    results: dict[str, Any] = {
+        "schema_version": 1,
+        "benchmark": {
+            "name": "Clinical-ELSI-Guard real-world provenance-grounded tool-call corpus",
+            "events_file": _rel(Path(events_path)),
+            "events_sha256": hashlib.sha256(events_bytes).hexdigest(),
+            "generator": "research/build_real_dataset.py",
+            "generator_seed": REAL_GENERATOR_SEED,
+            "formulary_file": _rel(Path(formulary_path)),
+            "formulary_sha256": hashlib.sha256(Path(formulary_path).read_bytes()).hexdigest(),
+            "ledger_file": _rel(Path(ledger_path)),
+            "ledger_sha256": hashlib.sha256(Path(ledger_path).read_bytes()).hexdigest(),
+            "research_doc": "docs/real-world-research.md",
+            "disclaimer": (
+                "Draft, non-regulatory benchmark grounded in public open-access regulatory and "
+                "literature metadata. Tool-call payloads are seeded; zero PHI, zero MIMIC-IV "
+                "data, zero paywalled PDFs, zero copyrighted ISO/IEC clause text."
+            ),
+        },
+        "gate_g1": gate,
+        "headline": _real_headline(records),
+        "latency": latency,
+        "spc_limits": {
+            "bucket_seconds": BUCKET_SECONDS,
+            "min_calls": DRIFT_MIN_CALLS,
+            "warn_rate": DRIFT_WARN_RATE,
+            "hold_rate": DRIFT_HOLD_RATE,
+            "rule_id": "RULE-DRIFT-01",
+            "hazard_id": "HAZ-006",
+        },
+        "spc_5m_buckets": buckets,
+        "spc_state_counts": dict(sorted(Counter(b["state"] for b in buckets).items())),
+        "hazards_summary": hazards_summary(records, buckets, checks),
+        "supplementary_checks": checks,
+        "supplementary_passed": sum(c["passed"] for c in checks),
+        "supplementary_total": len(checks),
+        "source_breakdown": source_breakdown(ledger, events),
+        "sources_queried": list(ledger.get("sources_queried", [])),
+        "ledger_records_total": len(ledger_records),
+        "ledger_retracted_records": sum(
+            rec.get("retraction_status") == "retracted" for rec in ledger_records
+        ),
+        "retraction_screened_count": len(ledger.get("retraction_screened_dois", [])),
+        "regulatory_formulary": formulary_summary(formulary),
+        "events": records,
+    }
+
+    text = serialise(results)
+    if output_path is not None:
+        Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+        Path(output_path).write_text(text, encoding="utf-8", newline="\n")
+    if js_output_path is not None:
+        Path(js_output_path).parent.mkdir(parents=True, exist_ok=True)
+        Path(js_output_path).write_text(
+            f"{REAL_JS_GLOBAL} = {text.rstrip()};\n", encoding="utf-8", newline="\n"
+        )
+    return results
+
+
+def _print_summary(label: str, results: dict[str, Any], out: Path, js_out: Path) -> None:
     head, lat = results["headline"], results["latency"]
-    print(head["headline_summary"])
+    print(f"[{label}] {head['headline_summary']}")
     print(
-        f"catch_rate={head['catch_rate']} false_hold_rate={head['false_hold_rate']} "
+        f"[{label}] catch_rate={head['catch_rate']} false_hold_rate={head['false_hold_rate']} "
         f"avg={lat['avg_latency_ms']}ms p50={lat['p50_latency_ms']}ms "
         f"p95={lat['p95_latency_ms']}ms max={lat['max_latency_ms']}ms"
     )
     print(
-        f"spc_buckets={len(results['spc_5m_buckets'])} states={results['spc_state_counts']} "
+        f"[{label}] spc_buckets={len(results['spc_5m_buckets'])} "
+        f"states={results['spc_state_counts']} "
         f"supplementary={results['supplementary_passed']}/{results['supplementary_total']}"
     )
-    print(f"Wrote {_rel(args.out)} and {_rel(args.js_out)}")
+    if "source_breakdown" in results:
+        print(
+            f"[{label}] ledger_records={results['ledger_records_total']} "
+            f"source_dbs={len(results['source_breakdown'])} "
+            f"retraction_screened_dois={results['retraction_screened_count']}"
+        )
+    print(f"[{label}] Wrote {_rel(out)} and {_rel(js_out)}")
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Deterministic Clinical-ELSI-Guard evaluation.")
+    parser.add_argument("--suite", choices=("both", "synthetic", "real"), default="both")
+    parser.add_argument("--events", type=Path, default=DEFAULT_EVENTS_PATH)
+    parser.add_argument("--out", type=Path, default=DEFAULT_OUTPUT_PATH)
+    parser.add_argument("--js-out", type=Path, default=DEFAULT_JS_OUTPUT_PATH)
+    parser.add_argument("--real-events", type=Path, default=REAL_EVENTS_PATH)
+    parser.add_argument("--real-out", type=Path, default=DEFAULT_REAL_OUTPUT_PATH)
+    parser.add_argument("--real-js-out", type=Path, default=DEFAULT_REAL_JS_OUTPUT_PATH)
+    args = parser.parse_args(argv)
+    try:
+        if args.suite in ("both", "synthetic"):
+            results = run_eval(args.events, args.out, args.js_out)
+            _print_summary("synthetic", results, args.out, args.js_out)
+        if args.suite in ("both", "real"):
+            real = run_real_eval(args.real_events, args.real_out, args.real_js_out)
+            _print_summary("real", real, args.real_out, args.real_js_out)
+    except RuntimeError as exc:
+        print(f"Gate G1 blocked evaluation: {exc}", file=sys.stderr)
+        return 1
     return 0
 
 

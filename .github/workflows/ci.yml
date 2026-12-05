@@ -54,12 +54,13 @@ jobs:
       - name: Verify deterministic generator
         run: |
           python sim/generate.py
-          git diff --exit-code -- data/synthetic_events.jsonl
+          python research/build_real_dataset.py
+          git diff --exit-code -- data/synthetic_events.jsonl data/real_world_events.jsonl
 
       - name: Verify deterministic evaluation
         run: |
-          python eval/run_eval.py
-          git diff --exit-code -- eval/results.json web/results_data.js
+          python eval/run_eval.py --suite both
+          git diff --exit-code -- eval/results.json web/results_data.js eval/real_results.json web/real_results_data.js
 
       - name: Run unit + live TimescaleDB tests
         env:

@@ -18,7 +18,10 @@
 4. **MCP Interface (`mcp_server/server.py`):** Exposes `log_tool_call`, `check_call`, `drift_status`, and `find_control` via FastMCP.
 
 ## 3. Guardrails & Non-Goals
-- **Synthetic-data-only:** Zero real patient data (PHI), zero MIMIC-IV data, zero external clinical APIs.
+- **Two evaluation tracks, both deterministic and diff-checked in CI:**
+  - **Synthetic baseline:** `500` seeded events in `data/synthetic_events.jsonl` (`sim/generate.py`, seed `42`) → `eval/run_eval.py` → `eval/results.json` + `web/results_data.js`.
+  - **Real-world public benchmark (Cycle 5):** `120` provenance-grounded events in `data/real_world_events.jsonl` (`research/build_real_dataset.py`, `80` SAFE / `40` HAZARDOUS) → `eval/run_eval.py` → `eval/real_results.json` + `web/real_results_data.js`. Every event cites a live-verified record in `research/evidence_ledger.json` and `data/regulatory_formulary.json`, sourced from public open-access regulatory and literature services: PubMed, Europe PMC, ClinicalTrials.gov, arXiv, Web of Science, Hugging Face `openlifescienceai/medmcqa` & `qiaojin/PubMedQA`, NLM RxNav, NIH DailyMed, and Spain AEMPS CIMA. Method, licenses and retraction screening: [docs/real-world-research.md](docs/real-world-research.md).
+- **No patient data on either track:** Zero real patient data (PHI), zero MIMIC-IV data, zero paywalled PDFs. Tool-call payloads are seeded; only public metadata (identifiers, titles, licenses, approved label thresholds) is grounded in external sources, harvested once into committed snapshots, so evaluation makes zero network calls.
 - **Copyright boundary:** `ISO 14971` and `IEC 62304` are paid standards; `catalog/hazards.yaml` uses **own-words descriptions** and cites **clause numbers only**.
 - **Non-commercial:** Pure Apache-2.0 open-source research/educational build (`Independent Researcher, Valencia, Spain`).
-- **Limits:** Hosted live MCP server is out of free-tier scope; judges inspect the reproducible `eval/results.json` + static `web/judge.html` + local/CI `timescaledb-ha` run.
+- **Limits:** Hosted live MCP server is out of free-tier scope; judges inspect the reproducible `eval/results.json` and `eval/real_results.json` + static `web/judge.html` (dataset switch for both tracks) + local/CI `timescaledb-ha` run.

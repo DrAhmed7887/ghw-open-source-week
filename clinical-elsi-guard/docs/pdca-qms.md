@@ -260,3 +260,59 @@ The table below maps each Gate G3 and Gate G4 workstream to its PDCA phase, veri
 ### Gate G3 closure status
 
 Gate G3 passed all engineering, evaluation, browser, and independent review checks: `CAPA-005` is closed, `ruff check .` passed with zero warnings, `pytest -v` passed `71` unit and evaluation tests (`5` live TimescaleDB tests deferred to CI `REQUIRE_TIMESCALE=1`), `eval/run_eval.py` verified `120/120` caught and `0/380` false holds across `500` deterministic events, `web/judge.html` passed desktop and mobile browser QA, and Mistral Vibe CLI signed off Gate G3 in `docs/reviews/g3-step3-mistral-vibe-audit.md` with zero Critical, High, or Medium findings.
+
+## Cycle 5 (Gate G5) multi-tool research and real-world corpus plan
+
+Following the completion of PDCA Cycles 1 through 4 (Gates G1 through G4) and their merge into `master`, Clinical-ELSI-Guard launches PDCA Cycle 5 (Gate G5) to anchor safety evaluation in verified public clinical and regulatory evidence. In this cycle, the team adds a dedicated multi-tool Clinical Research Agent (`clinical_research_agent`) that harvests real, non-PHI regulatory and literature metadata into `data/regulatory_formulary.json`, `research/evidence_ledger.json`, and `data/real_world_events.jsonl`. The engineering pipeline integrates the resulting Real-world corpus (`120` grounded calls) as the default evaluation track alongside the existing Synthetic suite (`500` calls) in `eval/` and `web/judge.html`.
+
+### Updated 4-agent governance summary
+
+Cycle 5 expands the Clinical-ELSI-Guard governance model from three agents to four by isolating public clinical evidence harvesting from runtime engineering and independent verification. Each agent owns a defined set of deliverables, approved sources, and Gate G5 responsibilities so no single agent both authors clinical source records and approves its own release.
+
+| Agent role | Primary responsibilities and artifacts | Approved data sources and tooling boundaries | Gate G5 accountability |
+| --- | --- | --- | --- |
+| Project Manager Assistant (Neon) | Coordinates PDCA Cycle 5 scope, maintains `docs/pdca-qms.md`, tracks Gate G5 milestones, and enforces QMS release rules across all agents. | Repository QMS documentation, pull request status checks, and Gate G5 audit checklists. | Verifies all exit criteria pass before authorizing the squash merge into `master`. |
+| Clinical Research Agent (`clinical_research_agent`) | Harvests real, non-PHI regulatory and clinical literature records to produce `data/regulatory_formulary.json`, `research/evidence_ledger.json`, and `data/real_world_events.jsonl` (`120` grounded calls: `40` hazardous and `80` safe). | PubMed, Europe PMC, ClinicalTrials.gov, arXiv, Web of Science, `doi-check`, Hugging Face Datasets (`openlifescienceai/medmcqa` and `qiaojin/PubMedQA`), NLM RxNav, NIH DailyMed, and Spain AEMPS CIMA. Strictly metadata and open-access records only; enforces zero paywalled PDFs, zero PHI, and zero MIMIC-IV data. | Guarantees live-verified primary identifiers, `https://` URLs, open license fields, and clean `doi-check` retraction status for every harvested record. |
+| Lead Builder (Claude Opus CLI) | Integrates the default Real-world corpus (`120`) alongside the Synthetic suite (`500`) in `eval/`, generates `eval/real_results.json`, updates `web/judge.html`, and maintains `timescale/timescaledb-ha:pg16` database and CI workflows. | Repository source code, validated artifacts from `clinical_research_agent`, local evaluation runners, and `timescale/timescaledb-ha:pg16` CI containers. | Delivers `40/40` hazardous catches, `0/80` safe false holds, dual-track `eval/` and `web/judge.html` support, and green CI runs. |
+| Independent Reviewer (Mistral Vibe CLI & mistral-review-pr) | Runs automated provenance audits, performs visual QA on `web/judge.html`, executes Mistral Vibe CLI checks, and completes pull request review with `mistral-review-pr`. | Pull request diffs, `eval/real_results.json`, live `web/judge.html` renders, Mistral Vibe CLI, `mistral-review-pr`, and CI execution logs. | Issues formal `mistral-review-pr` approval and visual QA sign-off prior to merge. |
+
+### Gate G5 provenance Poka-Yoke controls
+
+Gate G5 enforces automated Poka-Yoke (that is, mistake-proofing) controls to stop unverified citations, retracted articles, paywalled files, or patient-identifying attributes from entering the codebase. Every record in `data/real_world_events.jsonl` must clear all provenance, retraction, and boundary checks before the evaluation harness accepts the corpus for benchmarking.
+
+- **Live primary identifier mapping**: Every event in `data/real_world_events.jsonl` must map to at least one live-verified external identifier: `PMID` (PubMed), `PMCID` (Europe PMC), `NCTId` (ClinicalTrials.gov), `DOI` (literature, Web of Science, or arXiv records), a Hugging Face row index (`openlifescienceai/medmcqa` or `qiaojin/PubMedQA`), `DailyMed setid` (NIH DailyMed), or `AEMPS CIMA nregistro` (Spain AEMPS CIMA). The validator rejects any event missing a live-verified identifier.
+- **Canonical `https://` URL and license enforcement**: Every event in `data/real_world_events.jsonl` and its parent record in `research/evidence_ledger.json` must include a live-verified `https://` source URL and an explicit open-access or public-domain license value. Automated validation fails the build when any URL fails live resolution or lacks license metadata.
+- **Automated retraction screening with `doi-check`**: The provenance pipeline runs `doi-check` on every DOI-referenced source before writing the final corpus. Any retracted publication, withdrawal notice, or active expression of concern triggers a hard block so tainted literature never enters `research/evidence_ledger.json` or `data/real_world_events.jsonl`.
+- **Zero-PHI and open-access ingestion boundary**: Automated ingestion filters enforce strict metadata and open-access limits across all ten public sources. The pipeline blocks paywalled PDF downloads, rejects any reference to MIMIC-IV, and fails any record containing protected health information (for example, patient names, dates of birth, medical record numbers, or clinical encounter identifiers).
+- **Cross-artifact referential integrity**: Every event in `data/real_world_events.jsonl` must resolve to an audited provenance entry in `research/evidence_ledger.json`. Medication-safety events must also link to a normalized formulary entry in `data/regulatory_formulary.json` grounded in NLM RxNav, NIH DailyMed, or Spain AEMPS CIMA.
+- **Corpus stratification and synthetic-suite isolation**: The dataset validator locks the Real-world corpus at exactly `120` grounded events (`40` hazardous and `80` safe) and blocks modifications to the existing `500`-event Synthetic suite in `eval/`. We recommend recording SHA-256 digests for all three harvested data files inside `research/evidence_ledger.json` so CI detects unexpected mutations immediately.
+
+### Cycle 5 PDCA execution workflow
+
+The team executes Gate G5 across four sequential PDCA phases so automated checks verify each artifact before downstream evaluation begins. A phase advances only after the preceding phase satisfies all schema, provenance, and compliance checks.
+
+- **Plan**: Lock the `clinical_research_agent` source allowlist, define schemas for `data/regulatory_formulary.json`, `research/evidence_ledger.json`, and `data/real_world_events.jsonl`, and document Gate G5 Poka-Yoke rules in `docs/pdca-qms.md`.
+- **Do**: Harvest public non-PHI regulatory and literature metadata, run live identifier verification and `doi-check` retraction screening, assemble the `120`-event Real-world corpus, and integrate dual-track support (Real-world `120` default alongside Synthetic `500`) in `eval/` and `web/judge.html`.
+- **Check**: Run the evaluation harness to generate `eval/real_results.json`, inspect `web/judge.html` through visual QA, verify live `timescale/timescaledb-ha:pg16` CI checks, and complete Mistral Vibe CLI and `mistral-review-pr` code review.
+- **Act**: Resolve every review finding, record verified Gate G5 metrics in `docs/pdca-qms.md`, and squash-merge the approved branch into `master`.
+
+### Gate G5 exit criteria
+
+Gate G5 closes only when the pull request satisfies every quantitative safety target, provenance check, visual verification requirement, and CI gate in the following table. All criteria are mandatory, and any failed check blocks the squash merge into `master`.
+
+| Gate criterion | Target threshold | Verification method | Evidence artifact |
+| --- | --- | --- | --- |
+| Hazardous event detection | `40/40` hazardous calls caught (`100%` recall and `0` missed hazardous calls) across `120` real-world grounded calls. | Automated Real-world corpus evaluation in `eval/`. | `eval/real_results.json` |
+| Safe event precision | `0/80` safe false holds (`0%` false-positive hold rate) across `120` real-world grounded calls. | Automated Real-world corpus evaluation in `eval/`. | `eval/real_results.json` |
+| Provenance and Poka-Yoke compliance | `100%` of records map to live-verified identifiers (`PMID`, `PMCID`, `NCTId`, `DOI`, Hugging Face row index, `DailyMed setid`, or `AEMPS CIMA nregistro`), include live `https://` URLs and open licenses, pass `doi-check` retraction screening, and contain zero paywalled PDFs, zero PHI, and zero MIMIC-IV data. | Automated provenance schema validator and `doi-check` verification. | `data/regulatory_formulary.json`, `research/evidence_ledger.json`, and `data/real_world_events.jsonl` |
+| Dual-track evaluation and visual QA | Real-world corpus (`120`) loads as the default track alongside the Synthetic suite (`500`) in `eval/` and `web/judge.html` with zero rendering or parity defects. | Dual-track `eval/` run and visual QA inspection of `web/judge.html`. | `eval/real_results.json` and `web/judge.html` visual QA sign-off |
+| Code review approval | Zero unresolved blocking review findings. | Mistral Vibe CLI review and `mistral-review-pr` approval. | Pull request review approval record |
+| Live database CI status | `100%` green automated test, provenance, and integration checks. | Live CI pipeline running `timescale/timescaledb-ha:pg16`. | Green CI workflow run log |
+| Release integration | Clean squash merge to `master` after updating Gate G5 QMS records. | Repository branch protection checks and Neon sign-off. | `master` squash-merge commit and `docs/pdca-qms.md` |
+
+### Gate G5 closure status
+
+- **Real-world benchmark (`eval/real_results.json`)**: `40` of `40` provenance-grounded hazardous calls caught (`100.0%` recall) and `0` false holds out of `80` safe calls (`0.0%` false-positive rate), with `p50 = 158 ms`, `p95 = 259 ms`, `max = 265 ms`, `12` 5-minute SPC buckets (`8 HOLD`, `4 WARN`), and `6/6` supplementary checks passed while keeping `eval/results.json` byte-identical.
+- **Provenance & Poka-Yoke verification**: `57` live-verified non-PHI evidence records across 11 public biomedical and regulatory sources in `research/evidence_ledger.json`, `28/28` DOIs verified `retracted: false` in `research/references.bib`, and NLM RxNav / NIH DailyMed / Spain AEMPS CIMA / NLM LOINC anchors recorded in `data/regulatory_formulary.json`.
+- **Independent Mistral audit (`docs/reviews/g5-real-data-mistral-audit.md`)**: `mistral/mistral-large-latest` (`mistral-review-pr --provider mistral`) returned `VERDICT: APPROVE` across all `3` chunks (`0` BLOCK, `0` FIX, `4` NIT).
+- **CI & Judge Console**: PR #2 passed live `timescale/timescaledb-ha:pg16` + `pgvector` CI (`93` passed) and `web/judge.html` defaults to `Real-world corpus (120)` alongside `Synthetic suite (500)`.
