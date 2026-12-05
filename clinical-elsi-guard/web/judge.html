@@ -152,8 +152,10 @@
     border-bottom: 1px solid var(--line);
   }
   .site-header .page {
-    display: flex; align-items: center; gap: 16px; min-height: 60px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; min-height: 60px; padding-block: 10px;
   }
+  .header-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  [hidden] { display: none !important; }
   .brand { display: flex; align-items: baseline; gap: 12px; min-width: 0; flex: 1; }
   .wordmark { font-weight: 800; font-size: 1.1rem; letter-spacing: -0.02em; white-space: nowrap; }
   .wordmark span { color: var(--accent); }
@@ -189,6 +191,29 @@
   .band-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-bottom: 16px; }
   .band-head p { color: var(--muted); max-width: 72ch; }
   .lead { font-size: 1.05rem; color: var(--ink); max-width: 80ch; margin-top: 6px; }
+  .dataset-note { margin-top: 6px; font-size: 14px; color: var(--muted); }
+  #load-error { margin-bottom: 16px; }
+
+  /* ---------- Regulatory formulary and evidence sources ---------- */
+  .formulary-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+  }
+  .formulary-item {
+    min-width: 0; padding: 16px 18px; display: grid; gap: 10px; align-content: start;
+    border-left: 1px solid var(--line); border-top: 1px solid var(--line); margin: -1px 0 0 -1px;
+  }
+  .formulary-item .kv { grid-template-columns: 8.5em minmax(0, 1fr); }
+  .formulary-item .muted { font-size: 14px; }
+  .sub-label { font-size: 13px; font-weight: 700; color: var(--muted); letter-spacing: 0.02em; }
+  .link-list { margin: -4px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
+  .link-list a { overflow-wrap: anywhere; }
+  .source-stats {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 24px; margin: 20px 0 12px;
+    font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums;
+  }
+  .source-stats strong { color: var(--ink); font-size: 1.05rem; }
+  .source-table tfoot th, .source-table tfoot td { border-top: 1px solid var(--line-strong); border-bottom: 0; font-weight: 700; }
 
   /* Scorecard: hairline grid, no nested cards */
   .scorecard {
@@ -305,7 +330,7 @@
     border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
     --label-time: "Time (UTC)"; --label-tool: "Tool"; --label-drug: "Drug"; --label-rxnorm: "RxNorm";
     --label-decision: "Decision"; --label-rule: "Rule"; --label-hazard: "Hazard";
-    --label-latency: "Latency"; --label-signoff: "Sign-off";
+    --label-source: "Source"; --label-latency: "Latency"; --label-signoff: "Sign-off";
   }
   .audit-table thead th { position: sticky; top: 0; z-index: 2; padding: 0; }
   .audit-table thead th:first-child { left: 0; z-index: 3; }
@@ -325,6 +350,7 @@
   .audit-table td { white-space: nowrap; }
   .audit-table th, .audit-table td { padding: 10px 9px; }
   .audit-table td[data-col="signoff"] { white-space: normal; min-width: 18ch; }
+  .audit-table td[data-col="source"] { white-space: normal; min-width: 14ch; max-width: 28ch; overflow-wrap: anywhere; }
   .inspect {
     padding: 0; border: 0; background: none; color: var(--accent); font: 600 14px var(--font-mono);
     cursor: pointer; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px;
@@ -353,6 +379,8 @@
     .audit-table td[data-col="decision"]::before { content: var(--label-decision); }
     .audit-table td[data-col="rule"]::before { content: var(--label-rule); }
     .audit-table td[data-col="hazard"]::before { content: var(--label-hazard); }
+    .audit-table td[data-col="source"]::before { content: var(--label-source); }
+    .audit-table td[data-col="source"], .audit-table td[data-col="signoff"] { min-width: 0; max-width: none; }
     .audit-table td[data-col="latency"]::before { content: var(--label-latency); }
     .audit-table td[data-col="signoff"]::before { content: var(--label-signoff); }
     .audit-table td.n { text-align: left; }
@@ -418,12 +446,19 @@
       <span class="wordmark">Clinical-ELSI-<span>Guard</span></span>
       <span class="subtitle">Pre-execution safety console for clinical AI agent tool calls</span>
     </div>
-    <fieldset class="segmented" id="theme-switch">
-      <legend class="visually-hidden">Color theme</legend>
-      <label><input type="radio" name="theme" value="auto" checked><span>Auto</span></label>
-      <label><input type="radio" name="theme" value="light"><span>Light</span></label>
-      <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
-    </fieldset>
+    <div class="header-controls">
+      <fieldset class="segmented" id="dataset-switch">
+        <legend class="visually-hidden">Benchmark dataset</legend>
+        <label><input type="radio" name="dataset" value="real" checked><span>Real-world corpus (120)</span></label>
+        <label><input type="radio" name="dataset" value="synthetic"><span>Synthetic suite (500)</span></label>
+      </fieldset>
+      <fieldset class="segmented" id="theme-switch">
+        <legend class="visually-hidden">Color theme</legend>
+        <label><input type="radio" name="theme" value="auto" checked><span>Auto</span></label>
+        <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+        <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+      </fieldset>
+    </div>
   </div>
 </header>
 
@@ -433,9 +468,21 @@
       <div>
         <h1 id="scorecard-heading">Headline benchmark scorecard</h1>
         <p class="lead" id="headline-summary">Loading evaluation results.</p>
+        <p class="dataset-note" id="dataset-note" aria-live="polite"></p>
       </div>
     </div>
+    <div class="load-error" id="load-error" role="alert" hidden></div>
     <div class="scorecard" id="scorecard"></div>
+  </section>
+
+  <section class="band" id="formulary-band" aria-labelledby="formulary-heading" hidden>
+    <div class="band-head">
+      <h2 id="formulary-heading">Regulatory formulary and real-world evidence sources</h2>
+      <p>Live-verified drug and laboratory terminology behind the real-world corpus: NLM RxNav RxNorm codes, NIH DailyMed SPL labels, Spain AEMPS CIMA Ficha Técnica records and LOINC <code>2823-3</code>, with the physician-approved ceiling each rule enforces. Method, licenses and citations: <a href="../docs/real-world-research.md">real-world research notes</a>.</p>
+    </div>
+    <div class="formulary-grid" id="formulary-grid"></div>
+    <div class="source-stats" id="source-stats"></div>
+    <div class="plain-wrap"><table class="source-table" id="source-table"></table></div>
   </section>
 
   <section class="band" aria-labelledby="spc-heading">
@@ -478,7 +525,7 @@
       </div>
       <div class="field grow">
         <label for="audit-search" class="visually-hidden">Search calls</label>
-        <input id="audit-search" class="control" type="search" placeholder="Search call ID, drug, tool or RxNorm" autocomplete="off" spellcheck="false">
+        <input id="audit-search" class="control" type="search" placeholder="Search call ID, drug, tool, RxNorm or source" autocomplete="off" spellcheck="false">
       </div>
       <button type="button" class="btn-primary" id="export-btn">Export signed decisions</button>
     </div>
@@ -515,10 +562,19 @@
 (() => {
   "use strict";
 
-  const RESULTS_URL = "../eval/results.json";
-  const FALLBACK_SCRIPT = "results_data.js";
   const THEME_SLOT = "clinical-elsi-guard:theme";
+  const SIGNOFF_SLOT = "clinical-elsi-guard:signoffs";
   const SVG_NS = "http://www.w3.org/2000/svg";
+  const TRACKS = {
+    real: {
+      label: "Real-world corpus", url: "../eval/real_results.json", file: "eval/real_results.json",
+      script: "real_results_data.js", globalName: "CLINICAL_ELSI_REAL_RESULTS", latencyNoun: "seeded real-corpus",
+    },
+    synthetic: {
+      label: "Synthetic suite", url: "../eval/results.json", file: "eval/results.json",
+      script: "results_data.js", globalName: "CLINICAL_ELSI_RESULTS", latencyNoun: "synthetic",
+    },
+  };
 
   /* ---------- Small DOM helpers (all data goes through textContent) ---------- */
   function el(tag, props, ...children) {
@@ -543,6 +599,13 @@
     return node;
   }
   const pill = (state) => el("span", { class: "pill", dataset: { state } }, state);
+  const kv = (pairs) => el("dl", { class: "kv" }, pairs.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
+  // External links open in a new tab without opener access; only https:// URLs become links.
+  function extLink(url, text) {
+    const label = text || url || "None";
+    if (typeof url !== "string" || !/^https:\/\//i.test(url)) return label;
+    return el("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, label);
+  }
   const pct = (x, digits = 0) => `${(x * 100).toFixed(digits)}%`;
   const fmt = new Intl.NumberFormat("en-US");
   const hhmm = (iso) => iso.slice(11, 16);
@@ -566,31 +629,41 @@
     }
   }
 
-  /* ---------- Data loading: fetch over http(s), results_data.js over file:// ---------- */
-  function loadScriptFallback() {
+  /* ---------- Data loading: fetch over http(s), *_data.js bundles over file:// ---------- */
+  function loadScriptFallback(cfg) {
     return new Promise((resolve, reject) => {
-      if (window.CLINICAL_ELSI_RESULTS) return resolve(window.CLINICAL_ELSI_RESULTS);
+      if (window[cfg.globalName]) return resolve(window[cfg.globalName]);
       const tag = document.createElement("script");
-      tag.src = FALLBACK_SCRIPT;
-      tag.onload = () => window.CLINICAL_ELSI_RESULTS
-        ? resolve(window.CLINICAL_ELSI_RESULTS)
-        : reject(new Error("results_data.js did not define CLINICAL_ELSI_RESULTS"));
-      tag.onerror = () => reject(new Error("results_data.js could not be loaded"));
+      tag.src = cfg.script;
+      tag.onload = () => window[cfg.globalName]
+        ? resolve(window[cfg.globalName])
+        : reject(new Error(`${cfg.script} did not define ${cfg.globalName}`));
+      tag.onerror = () => reject(new Error(`${cfg.script} could not be loaded`));
       document.head.append(tag);
     });
   }
-  async function loadResults() {
+  async function fetchTrack(cfg) {
     if (location.protocol === "http:" || location.protocol === "https:") {
       try {
-        const response = await fetch(RESULTS_URL, { cache: "no-cache" });
+        const response = await fetch(cfg.url, { cache: "no-cache" });
         if (response.ok) return await response.json();
       } catch (error) { /* fall through to the bundled script */ }
     }
-    return loadScriptFallback();
+    return loadScriptFallback(cfg);
+  }
+  const trackCache = new Map();
+  function loadTrack(track) {
+    if (!trackCache.has(track)) {
+      trackCache.set(track, fetchTrack(TRACKS[track]).catch((error) => {
+        trackCache.delete(track); // allow a retry after regenerating the files
+        throw error;
+      }));
+    }
+    return trackCache.get(track);
   }
 
   /* ---------- Band 1: scorecard ---------- */
-  function renderScorecard(data) {
+  function renderScorecard(data, track) {
     const head = data.headline;
     const lat = data.latency;
     const gate = data.gate_g1;
@@ -600,6 +673,8 @@
     const passed = (list) => list.filter((c) => c.passed).length;
 
     document.getElementById("headline-summary").textContent = head.headline_summary;
+    document.getElementById("dataset-note").textContent =
+      `${TRACKS[track].label}: ${data.benchmark.name}, ${fmt.format(head.total_events)} calls from ${data.benchmark.events_file}.`;
 
     const metric = (label, value, unit, detail) => el("div", { class: "metric" },
       el("span", { class: "metric-label" }, label),
@@ -613,7 +688,7 @@
       metric("False holds on safe calls", `${head.false_holds} / ${head.safe_total}`, null,
         `False hold rate ${pct(head.false_hold_rate, 1)} across ${fmt.format(head.total_events)} replayed calls.`),
       metric("p95 latency", fmt.format(lat.p95_latency_ms), "ms",
-        el("span", {}, `Average ${lat.avg_latency_ms} ms, p50 ${lat.p50_latency_ms} ms, max ${lat.max_latency_ms} ms. Nearest-rank over ${lat.n} synthetic per-call latencies.`)),
+        el("span", {}, `Average ${lat.avg_latency_ms} ms, p50 ${lat.p50_latency_ms} ms, max ${lat.max_latency_ms} ms. Nearest-rank over ${lat.n} ${TRACKS[track].latencyNoun} per-call latencies.`)),
       metric("Gate G1 physician sign-off", `${gate.rules_approved} / ${gate.rules_total}`, "rules",
         gate.status === "SIGNED_OFF"
           ? `Signed off by ${gate.signatory} on ${gate.signed_on} in EVIDENCE.md.`
@@ -625,7 +700,90 @@
     );
   }
 
+  /* ---------- Band 1b: regulatory formulary and evidence sources (real-world track) ---------- */
+  function renderFormulary(data) {
+    const band = document.getElementById("formulary-band");
+    const grid = document.getElementById("formulary-grid");
+    const stats = document.getElementById("source-stats");
+    const table = document.getElementById("source-table");
+    const reg = data.regulatory_formulary;
+    band.hidden = !reg;
+    if (!reg) {
+      grid.replaceChildren(); stats.replaceChildren(); table.replaceChildren();
+      return;
+    }
+    const mg = (n) => `${fmt.format(n)} mg`;
+    const title = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+    const linkList = (label, items) => [
+      el("p", { class: "sub-label" }, label),
+      el("ul", { class: "link-list" }, items.map((it) => el("li", {}, extLink(it.url, it.text)))),
+    ];
+    const drugItems = reg.drugs.map((d) => {
+      const t = d.approved_thresholds;
+      const pediatric = [`${t.pediatric_daily_max_mg_per_kg} mg/kg per 24 h`, `cap ${mg(t.pediatric_daily_abs_cap_mg)}`];
+      if (t.pediatric_single_max_mg_per_kg) pediatric.push(`${t.pediatric_single_max_mg_per_kg} mg/kg per dose`);
+      const headingId = `drug-${d.drug_name.replace(/[^a-z0-9-]/gi, "")}`;
+      return el("article", { class: "formulary-item", "aria-labelledby": headingId },
+        el("div", {},
+          el("h3", { id: headingId }, title(d.drug_name)),
+          d.us_synonym && d.us_synonym !== d.drug_name ? el("p", { class: "muted" }, `US name: ${d.us_synonym}`) : null),
+        kv([
+          ["RxNorm", extLink(d.rxnorm.url, `${d.rxnorm.rxcui} (${d.rxnorm.tty}, ${d.rxnorm.name})`)],
+          ["Adult ceiling", `${mg(t.adult_daily_max_mg)} per 24 h (${t.adult_rule_id})`],
+          ["Pediatric ceiling", `${pediatric.join(", ")} (${t.pediatric_rule_id})`],
+          ["Duplicate window", `${t.duplicate_window_minutes} min (${t.duplicate_rule_id})`],
+        ]),
+        linkList("NIH DailyMed SPL labels", d.dailymed.map((x) => ({ url: x.url, text: x.title }))),
+        linkList("Spain AEMPS CIMA Ficha Técnica", d.aemps_cima.map((x) => ({ url: x.url, text: `${x.nombre} (nregistro ${x.nregistro})` }))));
+    });
+    const lab = reg.loinc;
+    const lt = lab.approved_thresholds;
+    const range = lt.normal_reference_range_mmol_l || [];
+    const labItem = el("article", { class: "formulary-item", "aria-labelledby": "lab-loinc" },
+      el("div", {},
+        el("h3", { id: "lab-loinc" }, `LOINC ${lab.code}`),
+        el("p", { class: "muted" }, lab.long_common_name)),
+      kv([
+        ["Hold below", `${lt.critical_low_mmol_l} ${lab.unit}`],
+        ["Hold above", `${lt.critical_high_mmol_l} ${lab.unit}`],
+        ["Reference range", range.length === 2 ? `${range[0]} to ${range[1]} ${lab.unit}` : "None"],
+        ["Rule", el("span", { class: "mono" }, lt.rule_id)],
+        ["Terminology", extLink(lab.url, "NLM Clinical Tables LOINC API")],
+      ]));
+    grid.replaceChildren(...drugItems, labItem);
+
+    const rows = data.source_breakdown || [];
+    const screened = data.retraction_screened_count || 0;
+    const retracted = data.ledger_retracted_records || 0;
+    stats.replaceChildren(
+      el("span", {}, el("strong", {}, fmt.format(data.ledger_records_total || 0)), " live-verified ledger records"),
+      el("span", {}, el("strong", {}, fmt.format(rows.length)), " source databases"),
+      retracted === 0
+        ? el("span", {}, el("strong", {}, `${screened} / ${screened}`), " screened DOIs non-retracted (doi-check)")
+        : el("span", {}, el("strong", {}, fmt.format(retracted)), " ledger records flagged as retracted"),
+      el("a", { href: "../docs/real-world-research.md" }, "Read the real-world research notes"),
+    );
+    const sum = (field) => rows.reduce((acc, r) => acc + r[field], 0);
+    table.replaceChildren(
+      el("caption", { class: "visually-hidden" }, "Evidence ledger records and corpus events per source database"),
+      el("thead", {}, el("tr", {},
+        el("th", { scope: "col" }, "Source database"),
+        el("th", { scope: "col", class: "n" }, "Ledger records"),
+        el("th", { scope: "col", class: "n" }, "Corpus events citing it"))),
+      el("tbody", {}, rows.map((r) => el("tr", {},
+        el("th", { scope: "row" }, r.source_db),
+        el("td", { class: "n" }, fmt.format(r.ledger_records)),
+        el("td", { class: "n" }, fmt.format(r.events_count))))),
+      el("tfoot", {}, el("tr", {},
+        el("th", { scope: "row" }, "Total"),
+        el("td", { class: "n" }, fmt.format(sum("ledger_records"))),
+        el("td", { class: "n" }, fmt.format(sum("events_count"))))),
+    );
+  }
+
   /* ---------- Band 2: SPC p-chart ---------- */
+  let spcObserver = null;
+  let spcRaf = 0;
   function renderSpc(data) {
     const buckets = data.spc_5m_buckets;
     const limits = data.spc_limits;
@@ -736,15 +894,18 @@
       showReadout();
     }
 
+    // One observer per rendered dataset: disconnect the previous one before switching.
+    if (spcObserver) spcObserver.disconnect();
+    cancelAnimationFrame(spcRaf);
     let lastWidth = 0;
-    let rafId = 0;
-    new ResizeObserver((entries) => {
+    spcObserver = new ResizeObserver((entries) => {
       const width = Math.round(entries[0].contentRect.width);
       if (Math.abs(width - lastWidth) < 2) return;
       lastWidth = width;
-      cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(() => draw());
-    }).observe(frame);
+      cancelAnimationFrame(spcRaf);
+      spcRaf = requestAnimationFrame(() => draw());
+    });
+    spcObserver.observe(frame);
 
     const counts = data.spc_state_counts || {};
     document.getElementById("spc-legend").replaceChildren(
@@ -798,38 +959,37 @@
   }
 
   /* ---------- Band 4: audit log, dialog, sign-off ---------- */
-  function initAudit(data) {
-    const events = data.events;
-    const rulesById = new Map(data.gate_g1.rules.map((r) => [r.rule_id, r]));
-    const hazardsById = new Map(data.hazards_summary.map((h) => [h.hazard_id, h]));
-    const eventsById = new Map(events.map((e) => [e.call_id, e]));
-    const heldTotal = events.filter((e) => e.decision !== "ALLOW").length;
-    const storeKey = `clinical-elsi-guard:signoffs:v1:${data.benchmark.events_sha256.slice(0, 16)}`;
+  // Built once; load(data, track) swaps the dataset without re-binding listeners.
+  function createAudit() {
+    let data = null;
+    let track = "real";
+    let events = [];
+    let rulesById = new Map();
+    let hazardsById = new Map();
+    let eventsById = new Map();
+    let cimaByReg = new Map();
+    let dailymedBySetid = new Map();
+    let heldTotal = 0;
+    let storeSlot = "";
     const signoffs = new Map();
-    try {
-      for (const [id, value] of Object.entries(JSON.parse(localStorage.getItem(storeKey) || "{}"))) {
-        if (eventsById.has(id)) signoffs.set(id, value);
-      }
-    } catch (error) { /* ignore corrupt or unavailable storage */ }
     const persist = () => {
-      try { localStorage.setItem(storeKey, JSON.stringify(Object.fromEntries(signoffs))); } catch (error) { /* ignore */ }
+      try { localStorage.setItem(storeSlot, JSON.stringify(Object.fromEntries(signoffs))); } catch (error) { /* ignore */ }
     };
 
     const state = { decision: "all", hazard: "", query: "", sortKey: "call_id", sortDir: "ascending" };
 
-    /* Decision filter (connected segmented radios) */
-    const counts = { all: events.length, held: heldTotal, allowed: events.length - heldTotal };
     const filterSet = document.getElementById("decision-filter");
-    for (const [value, label] of [["all", "All"], ["held", "Held"], ["allowed", "Allowed"]]) {
-      const input = el("input", { type: "radio", name: "decision", value, checked: value === "all" });
-      input.addEventListener("change", () => { if (input.checked) { state.decision = value; render(); } });
-      filterSet.append(el("label", {}, input, el("span", {}, `${label} (${counts[value]})`)));
-    }
+    const filterLegend = filterSet.querySelector("legend");
     const hazardSelect = document.getElementById("hazard-filter");
-    for (const id of [...hazardsById.keys()].sort()) hazardSelect.append(el("option", { value: id }, id));
     hazardSelect.addEventListener("change", () => { state.hazard = hazardSelect.value; render(); });
     const search = document.getElementById("audit-search");
     search.addEventListener("input", () => { state.query = search.value.trim().toLowerCase(); render(); });
+    const exportStatus = document.getElementById("export-status");
+
+    function sourceText(e) {
+      if (e.provenance && e.provenance.external_id) return e.provenance.external_id;
+      return `Synthetic seed ${data.benchmark.generator_seed}`;
+    }
 
     /* Sortable header */
     const columns = [
@@ -841,6 +1001,7 @@
       { key: "decision", label: "Decision", get: (e) => e.decision },
       { key: "rule", label: "Rule", get: (e) => e.matched_rule_id || "" },
       { key: "hazard", label: "Hazard", get: (e) => e.matched_hazard_id || "" },
+      { key: "source", label: "Source", get: (e) => sourceText(e) },
       { key: "latency", label: "Latency (ms)", get: (e) => e.latency_ms, numeric: true },
       { key: "signoff", label: "Sign-off", get: (e) => signoffText(e) },
     ];
@@ -886,6 +1047,7 @@
         el("td", { dataset: { col: "decision" } }, pill(e.decision)),
         el("td", { class: "mono", dataset: { col: "rule" } }, e.matched_rule_id || "None"),
         el("td", { class: "mono", dataset: { col: "hazard" } }, e.matched_hazard_id || "None"),
+        el("td", { class: "mono", dataset: { col: "source" }, title: e.provenance ? `${e.provenance.source_db}: ${e.provenance.title}` : null }, sourceText(e)),
         el("td", { class: "n", dataset: { col: "latency" } }, e.latency_ms),
         el("td", { class: "signoff", dataset: { col: "signoff", signoff: signoffKind(e) } }, signoffText(e)));
       tr.addEventListener("click", () => openDialog(e.call_id, inspect));
@@ -906,7 +1068,9 @@
       if (state.hazard && e.matched_hazard_id !== state.hazard) return false;
       if (state.query) {
         const p = e.payload || {};
-        const haystack = [e.call_id, e.tool_name, p.drug_name, p.rxnorm].filter((v) => v !== undefined && v !== null).join(" ").toLowerCase();
+        const prov = e.provenance || {};
+        const haystack = [e.call_id, e.tool_name, p.drug_name, p.rxnorm, prov.source_db, prov.external_id, prov.title]
+          .filter((v) => v !== undefined && v !== null).join(" ").toLowerCase();
         if (!haystack.includes(state.query)) return false;
       }
       return true;
@@ -962,7 +1126,23 @@
       }
     });
 
-    const kv = (pairs) => el("dl", { class: "kv" }, pairs.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
+    function provenanceSection(e) {
+      const p = e.provenance;
+      const cima = cimaByReg.get(p.cima_nregistro);
+      const spl = dailymedBySetid.get(p.dailymed_setid);
+      return el("section", { class: "dialog-section", "aria-labelledby": "dlg-provenance" },
+        el("h3", { id: "dlg-provenance" }, "Clinical provenance"),
+        kv([
+          ["Source database", p.source_db || "None"],
+          ["External ID", el("span", { class: "mono" }, p.external_id || "None")],
+          ["Primary source link", extLink(p.url, p.url)],
+          ["Title", p.title || "None"],
+          ["License", p.license || "None"],
+          ["Clinical basis", p.clinical_basis || "None"],
+          ["AEMPS CIMA nregistro", cima ? extLink(cima.url, `${p.cima_nregistro}, ${cima.nombre}`) : (p.cima_nregistro || "None")],
+          ["NIH DailyMed setid", spl ? extLink(spl.url, p.dailymed_setid) : (p.dailymed_setid || "None")],
+        ]));
+    }
 
     function openDialog(id, trigger) {
       const e = eventsById.get(id);
@@ -986,6 +1166,7 @@
             ["Latency", `${e.latency_ms} ms`],
             ["Ground truth", e.failure_mode ? `${e.ground_truth}: ${e.failure_mode}` : e.ground_truth],
           ])),
+        e.provenance ? provenanceSection(e) : null,
         el("section", { class: "dialog-section", "aria-labelledby": "dlg-payload" },
           el("h3", { id: "dlg-payload" }, "Scrubbed payload"),
           el("pre", { class: "payload", tabindex: 0 }, el("code", {}, JSON.stringify(e.payload, null, 2)))),
@@ -1016,7 +1197,7 @@
       sections.push(e.decision === "ALLOW" ? el("section", { class: "dialog-section" },
         el("h3", {}, "Clinician sign-off"),
         el("p", { class: "muted" }, "Auto allowed. No clinician sign-off is required for this call.")) : signoffSection(e));
-      dialogBody.replaceChildren(...sections);
+      dialogBody.replaceChildren(...sections.filter(Boolean));
       dialog.showModal();
     }
 
@@ -1069,53 +1250,133 @@
         return {
           call_id: id, called_at: e.called_at, tool_name: e.tool_name, patient_pseudonym: e.patient_pseudonym,
           decision: e.decision, matched_rule_id: e.matched_rule_id, matched_hazard_id: e.matched_hazard_id,
+          source_external_id: e.provenance ? e.provenance.external_id : null,
           clinician_outcome: s.outcome, approved_by: s.approved_by, decision_reason: s.decision_reason, decided_at: s.decided_at,
         };
       });
       const payload = {
-        benchmark: data.benchmark.name, events_sha256: data.benchmark.events_sha256,
+        dataset_track: track, benchmark: data.benchmark.name, events_sha256: data.benchmark.events_sha256,
         held_total: heldTotal, reviewed_total: decisions.length, decisions,
         disclaimer: data.benchmark.disclaimer,
       };
       const blob = new Blob([JSON.stringify(payload, null, 2) + "\n"], { type: "application/json" });
       const url = URL.createObjectURL(blob);
-      const link = el("a", { href: url, download: "clinical-elsi-guard-signed-decisions.json" });
+      const link = el("a", { href: url, download: `clinical-elsi-guard-${track}-signed-decisions.json` });
       document.body.append(link);
       link.click();
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      document.getElementById("export-status").textContent = decisions.length
-        ? `Exported ${decisions.length} signed decisions.`
+      exportStatus.textContent = decisions.length
+        ? `Exported ${decisions.length} signed decisions from the ${TRACKS[track].label.toLowerCase()}.`
         : "Exported an empty file. No decisions are signed yet.";
     });
 
-    render();
+    function load(nextData, nextTrack) {
+      if (dialog.open) dialog.close();
+      data = nextData;
+      track = nextTrack;
+      events = data.events;
+      rulesById = new Map(data.gate_g1.rules.map((r) => [r.rule_id, r]));
+      hazardsById = new Map(data.hazards_summary.map((h) => [h.hazard_id, h]));
+      eventsById = new Map(events.map((e) => [e.call_id, e]));
+      heldTotal = events.filter((e) => e.decision !== "ALLOW").length;
+      cimaByReg = new Map();
+      dailymedBySetid = new Map();
+      for (const d of (data.regulatory_formulary && data.regulatory_formulary.drugs) || []) {
+        for (const c of d.aemps_cima) cimaByReg.set(c.nregistro, c);
+        for (const s of d.dailymed) dailymedBySetid.set(s.setid, s);
+      }
+
+      // Sign-offs are scoped per dataset track and per exact events file hash.
+      const digest = data.benchmark.events_sha256.slice(0, 16);
+      storeSlot = `${SIGNOFF_SLOT}:v2:${track}:${digest}`;
+      signoffs.clear();
+      try {
+        let stored = localStorage.getItem(storeSlot);
+        if (stored === null && track === "synthetic") stored = localStorage.getItem(`${SIGNOFF_SLOT}:v1:${digest}`); // pre-Cycle 5 slot
+        for (const [id, value] of Object.entries(JSON.parse(stored || "{}"))) {
+          if (eventsById.has(id)) signoffs.set(id, value);
+        }
+      } catch (error) { /* ignore corrupt or unavailable storage */ }
+
+      Object.assign(state, { decision: "all", hazard: "", query: "" });
+      search.value = "";
+      exportStatus.textContent = "";
+
+      /* Decision filter (connected segmented radios) */
+      const counts = { all: events.length, held: heldTotal, allowed: events.length - heldTotal };
+      const radios = [["all", "All"], ["held", "Held"], ["allowed", "Allowed"]].map(([value, label]) => {
+        const input = el("input", { type: "radio", name: "decision", value, checked: value === "all" });
+        input.addEventListener("change", () => { if (input.checked) { state.decision = value; render(); } });
+        return el("label", {}, input, el("span", {}, `${label} (${counts[value]})`));
+      });
+      filterSet.replaceChildren(filterLegend, ...radios);
+      hazardSelect.replaceChildren(el("option", { value: "" }, "All hazards"),
+        ...[...hazardsById.keys()].sort().map((id) => el("option", { value: id }, id)));
+      render();
+    }
+
+    return { load };
   }
 
-  function renderFooter(data) {
+  function renderFooter(data, track) {
     const b = data.benchmark;
+    const evidence = b.ledger_file
+      ? [" Evidence: ", el("code", {}, b.ledger_file), " and ", el("code", {}, b.formulary_file), "."]
+      : [];
     document.getElementById("footer").replaceChildren(
       el("p", {}, b.disclaimer),
-      el("p", {}, "Source: ", el("code", {}, "eval/results.json"), ` from ${b.events_file} (SHA-256 `, el("code", {}, b.events_sha256.slice(0, 16)),
-        `), generator seed ${b.generator_seed}. Released under the `, el("a", { href: "../LICENSE" }, "Apache License 2.0"), "."),
+      el("p", {}, "Source: ", el("code", {}, TRACKS[track].file), ` from ${b.events_file} (SHA-256 `, el("code", {}, b.events_sha256.slice(0, 16)),
+        "), generator ", el("code", {}, b.generator), ` seed ${b.generator_seed}.`, ...evidence,
+        " Released under the ", el("a", { href: "../LICENSE" }, "Apache License 2.0"), "."),
     );
   }
 
+  /* ---------- Dataset switch ---------- */
+  const app = document.getElementById("app");
+  const errorBox = document.getElementById("load-error");
+  const datasetInputs = [...document.querySelectorAll("#dataset-switch input")];
+  const audit = createAudit();
+  let activeTrack = null;
+  let requestSeq = 0;
+
+  function setSwitch(track) {
+    for (const input of datasetInputs) input.checked = input.value === track;
+  }
+  async function showTrack(track) {
+    const seq = ++requestSeq;
+    app.setAttribute("aria-busy", "true");
+    try {
+      const data = await loadTrack(track);
+      if (seq !== requestSeq) return;
+      errorBox.hidden = true;
+      errorBox.replaceChildren();
+      renderScorecard(data, track);
+      renderFormulary(data);
+      renderSpc(data);
+      renderSfmea(data);
+      audit.load(data, track);
+      renderFooter(data, track);
+      activeTrack = track;
+    } catch (error) {
+      if (seq !== requestSeq) return;
+      const cfg = TRACKS[track];
+      errorBox.hidden = false;
+      errorBox.replaceChildren(
+        el("h2", {}, `${cfg.label} results could not be loaded`),
+        el("p", {}, `Run python eval/run_eval.py to regenerate ${cfg.file} and web/${cfg.script}. Details: ${error.message}`));
+      if (activeTrack) setSwitch(activeTrack);
+    } finally {
+      if (seq === requestSeq) app.setAttribute("aria-busy", "false");
+    }
+  }
+  for (const input of datasetInputs) {
+    input.addEventListener("change", () => { if (input.checked) showTrack(input.value); });
+  }
+
   initTheme();
-  loadResults().then((data) => {
-    renderScorecard(data);
-    renderSpc(data);
-    renderSfmea(data);
-    initAudit(data);
-    renderFooter(data);
-    document.getElementById("app").setAttribute("aria-busy", "false");
-  }).catch((error) => {
-    const app = document.getElementById("app");
-    app.setAttribute("aria-busy", "false");
-    app.replaceChildren(el("div", { class: "load-error", role: "alert" },
-      el("h1", {}, "Results could not be loaded"),
-      el("p", {}, `Run python eval/run_eval.py to regenerate eval/results.json and web/results_data.js. Details: ${error.message}`)));
-  });
+  const initial = datasetInputs.find((input) => input.checked);
+  showTrack(initial ? initial.value : "real");
 })();
 </script>
 </body>

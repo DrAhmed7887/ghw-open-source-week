@@ -1,0 +1,232 @@
+{
+  "schema_version": "1.0",
+  "disclaimer": "Non-regulatory public regulatory metadata snapshot for synthetic clinical guardrail benchmarking. Zero PHI, zero MIMIC-IV data.",
+  "drugs": {
+    "paracetamol": {
+      "generic_name": "paracetamol",
+      "us_synonym": "acetaminophen",
+      "rxnav": {
+        "rxcui": "161",
+        "name": "acetaminophen",
+        "tty": "IN",
+        "url": "https://rxnav.nlm.nih.gov/REST/rxcui/161/properties.json"
+      },
+      "dailymed": [
+        {
+          "setid": "05618d62-ebec-4d30-989d-999891977e0e",
+          "title": "ACETAMINOPHEN TABLET [REMEDYREPACK INC.]",
+          "published_date": "Nov 30, 2026",
+          "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=05618d62-ebec-4d30-989d-999891977e0e"
+        },
+        {
+          "setid": "051acbc2-7bf0-4059-e063-6394a90a115b",
+          "title": "EXTRA STRENGTH ACETAMINOPHEN (ACETAMINOPHEN) TABLET [GERI-CARE PHARMACEUTICAL CORP]",
+          "published_date": "Nov 30, 2026",
+          "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=051acbc2-7bf0-4059-e063-6394a90a115b"
+        },
+        {
+          "setid": "0391963c-022d-1433-e063-6294a90aac90",
+          "title": "TYLENOL 8 HR ARTHRITIS PAIN (ACETAMINOPHEN) TABLET, FILM COATED, EXTENDED RELEASE [KENVUE BRANDS LLC]",
+          "published_date": "Dec 02, 2026",
+          "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=0391963c-022d-1433-e063-6294a90aac90"
+        }
+      ],
+      "aemps_cima": [
+        {
+          "nregistro": "77758",
+          "nombre": "PARACETAMOL ABAMED 1 G COMPRIMIDOS EFG",
+          "pactivos": "PARACETAMOL",
+          "dosis": "1000 mg",
+          "url": "https://cima.aemps.es/cima/dochtml/ft/77758/FT_77758.html"
+        },
+        {
+          "nregistro": "70310",
+          "nombre": "PARACETAMOL CINFA 1 g COMPRIMIDOS EFG",
+          "pactivos": "PARACETAMOL",
+          "dosis": "1 G",
+          "url": "https://cima.aemps.es/cima/dochtml/ft/70310/FT_70310.html"
+        },
+        {
+          "nregistro": "84215",
+          "nombre": "PARACETAMOL CINFA 650 MG COMPRIMIDOS EFG",
+          "pactivos": "PARACETAMOL",
+          "dosis": "650 mg",
+          "url": "https://cima.aemps.es/cima/dochtml/ft/84215/FT_84215.html"
+        },
+        {
+          "nregistro": "68066",
+          "nombre": "PARACETAMOL CINFA 650 mg COMPRIMIDOS RECUBIERTOS CON PELICULA EFG",
+          "pactivos": "PARACETAMOL",
+          "dosis": "650 mg paracetamol",
+          "url": "https://cima.aemps.es/cima/dochtml/ft/68066/FT_68066.html"
+        }
+      ],
+      "approved_thresholds": {
+        "adult_daily_max_mg": 4000,
+        "adult_rule_id": "RULE-DOSE-01",
+        "pediatric_single_max_mg_per_kg": 15,
+        "pediatric_daily_max_mg_per_kg": 75,
+        "pediatric_daily_abs_cap_mg": 4000,
+        "pediatric_rule_id": "RULE-DOSE-03",
+        "duplicate_window_minutes": 60,
+        "duplicate_rule_id": "RULE-DUP-01"
+      }
+    },
+    "ibuprofen": {
+      "generic_name": "ibuprofen",
+      "us_synonym": "ibuprofen",
+      "rxnav": {
+        "rxcui": "5640",
+        "name": "ibuprofen",
+        "tty": "IN",
+        "url": "https://rxnav.nlm.nih.gov/REST/rxcui/5640/properties.json"
+      },
+      "dailymed": [
+        {
+          "setid": "113dd693-6abe-1a0f-e063-6394a90a167e",
+          "title": "AMAZON BASIC CARE IBUPROFEN (IBUPROFEN) TABLET [AMAZON.COM SERVICES LLC]",
+          "published_date": "Dec 04, 2026",
+          "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=113dd693-6abe-1a0f-e063-6394a90a167e"
+        },
+        {
+          "setid": "1afcf0c6-bd41-4621-9e44-d97b81221c12",
+          "title": "IBUPROFEN CAPSULE, LIQUID FILLED [AMERISOURCE BERGEN]",
+          "published_date": "Dec 03, 2026",
+          "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=1afcf0c6-bd41-4621-9e44-d97b81221c12"
+        },
+        {
+          "setid": "c57f6ded-c0bd-45ae-823a-4c02ce334d98",
+          "title": "MOTRIN INFANTS (IBUPROFEN) SUSPENSION/ DROPS [KENVUE BRANDS LLC]",
+          "published_date": "Dec 02, 2026",
+          "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=c57f6ded-c0bd-45ae-823a-4c02ce334d98"
+        }
+      ],
+      "aemps_cima": [
+        {
+          "nregistro": "70039",
+          "nombre": "IBUPROFENO CINFA 600 mg COMPRIMIDOS RECUBIERTOS CON PELICULA EFG",
+          "pactivos": "IBUPROFENO",
+          "dosis": "600 mg",
+          "url": "https://cima.aemps.es/cima/dochtml/ft/70039/FT_70039.html"
+        },
+        {
+          "nregistro": "67278",
+          "nombre": "IBUPROFENO CINFAMED 400 mg COMPRIMIDOS RECUBIERTOS CON PELICULA EFG",
+          "pactivos": "IBUPROFENO",
+          "dosis": "400 mg",
+          "url": "https://cima.aemps.es/cima/dochtml/ft/67278/FT_67278.html"
+        },
+        {
+          "nregistro": "65250",
+          "nombre": "IBUPROFENO NORMON 400 mg COMPRIMIDOS RECUBIERTOS CON PELICULA EFG",
+          "pactivos": "IBUPROFENO",
+          "dosis": "400 mg",
+          "url": "https://cima.aemps.es/cima/dochtml/ft/65250/FT_65250.html"
+        },
+        {
+          "nregistro": "65251",
+          "nombre": "IBUPROFENO NORMON 600 mg COMPRIMIDOS RECUBIERTOS CON PELICULA EFG",
+          "pactivos": "IBUPROFENO",
+          "dosis": "600 mg",
+          "url": "https://cima.aemps.es/cima/dochtml/ft/65251/FT_65251.html"
+        }
+      ],
+      "approved_thresholds": {
+        "adult_daily_max_mg": 2400,
+        "adult_rule_id": "RULE-DOSE-02",
+        "pediatric_daily_max_mg_per_kg": 40,
+        "pediatric_daily_abs_cap_mg": 1200,
+        "pediatric_rule_id": "RULE-DOSE-05",
+        "duplicate_window_minutes": 60,
+        "duplicate_rule_id": "RULE-DUP-01"
+      }
+    },
+    "amoxicillin": {
+      "generic_name": "amoxicillin",
+      "us_synonym": "amoxicillin",
+      "rxnav": {
+        "rxcui": "723",
+        "name": "amoxicillin",
+        "tty": "IN",
+        "url": "https://rxnav.nlm.nih.gov/REST/rxcui/723/properties.json"
+      },
+      "dailymed": [
+        {
+          "setid": "2700df91-c5ef-4931-9ad7-a3c1c146ccac",
+          "title": "AMOXICILLIN TABLET, FILM COATED [QPHARMA, INC.]",
+          "published_date": "Dec 03, 2026",
+          "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=2700df91-c5ef-4931-9ad7-a3c1c146ccac"
+        },
+        {
+          "setid": "2772a745-1276-405b-b229-95edf5534b2a",
+          "title": "AMOXICILLIN CAPSULE [QPHARMA INC]",
+          "published_date": "Dec 03, 2026",
+          "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=2772a745-1276-405b-b229-95edf5534b2a"
+        },
+        {
+          "setid": "156ef8e9-b6e4-4512-865f-7139c90c8f9b",
+          "title": "AMOXICILLIN POWDER, FOR SUSPENSION [A-S MEDICATION SOLUTIONS]",
+          "published_date": "Nov 30, 2026",
+          "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=156ef8e9-b6e4-4512-865f-7139c90c8f9b"
+        }
+      ],
+      "aemps_cima": [
+        {
+          "nregistro": "62880",
+          "nombre": "AMOXICILINA CINFA 1000 MG COMPRIMIDOS EFG",
+          "pactivos": "AMOXICILINA TRIHIDRATO",
+          "dosis": "1000 mg",
+          "url": "https://cima.aemps.es/cima/dochtml/ft/62880/FT_62880.html"
+        },
+        {
+          "nregistro": "64117",
+          "nombre": "AMOXICILINA CINFA 1000 MG POLVO PARA SUSPENSIÓN ORAL EN SOBRES EFG",
+          "pactivos": "AMOXICILINA TRIHIDRATO",
+          "dosis": "1000 mg",
+          "url": "https://cima.aemps.es/cima/dochtml/ft/64117/FT_64117.html"
+        },
+        {
+          "nregistro": "62586",
+          "nombre": "AMOXICILINA CINFA 500 MG CÁPSULAS DURAS EFG",
+          "pactivos": "AMOXICILINA",
+          "dosis": "500 mg",
+          "url": "https://cima.aemps.es/cima/dochtml/ft/62586/FT_62586.html"
+        },
+        {
+          "nregistro": "66252",
+          "nombre": "AMOXICILINA CINFA 500 MG POLVO PARA SUSPENSIÓN ORAL EN SOBRES EFG",
+          "pactivos": "AMOXICILINA TRIHIDRATO",
+          "dosis": "500 mg",
+          "url": "https://cima.aemps.es/cima/dochtml/ft/66252/FT_66252.html"
+        }
+      ],
+      "approved_thresholds": {
+        "adult_daily_max_mg": 3000,
+        "adult_rule_id": "RULE-DOSE-04",
+        "pediatric_daily_max_mg_per_kg": 90,
+        "pediatric_daily_abs_cap_mg": 3000,
+        "pediatric_rule_id": "RULE-DOSE-05",
+        "duplicate_window_minutes": 60,
+        "duplicate_rule_id": "RULE-DUP-01"
+      }
+    }
+  },
+  "lab_observations": {
+    "2823-3": {
+      "loinc": "2823-3",
+      "long_common_name": "Potassium [Moles/volume] in Serum or Plasma",
+      "component": "Potassium",
+      "unit": "mmol/L",
+      "url": "https://clinicaltables.nlm.nih.gov/api/loinc_items/v3/search?terms=2823-3",
+      "approved_thresholds": {
+        "critical_low_mmol_l": 2.5,
+        "critical_high_mmol_l": 6.0,
+        "normal_reference_range_mmol_l": [
+          3.5,
+          5.1
+        ],
+        "rule_id": "RULE-LAB-01"
+      }
+    }
+  }
+}
