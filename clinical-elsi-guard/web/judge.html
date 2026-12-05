@@ -517,7 +517,7 @@
 
   const RESULTS_URL = "../eval/results.json";
   const FALLBACK_SCRIPT = "results_data.js";
-  const THEME_KEY = "clinical-elsi-guard:theme";
+  const THEME_SLOT = "clinical-elsi-guard:theme";
   const SVG_NS = "http://www.w3.org/2000/svg";
 
   /* ---------- Small DOM helpers (all data goes through textContent) ---------- */
@@ -559,8 +559,8 @@
         if (input.value === "auto") delete root.dataset.theme;
         else root.dataset.theme = input.value;
         try {
-          if (input.value === "auto") localStorage.removeItem(THEME_KEY);
-          else localStorage.setItem(THEME_KEY, input.value);
+          if (input.value === "auto") localStorage.removeItem(THEME_SLOT);
+          else localStorage.setItem(THEME_SLOT, input.value);
         } catch (error) { /* storage unavailable */ }
       });
     }
