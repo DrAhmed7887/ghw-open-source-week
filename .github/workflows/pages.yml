@@ -1,0 +1,84 @@
+name: Deploy Judge Console to GitHub Pages
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "clinical-elsi-guard/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Configure Pages
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
+
+      - name: Stage allowlisted site files
+        run: |
+          set -euo pipefail
+          src=clinical-elsi-guard
+          rm -rf _site
+          mkdir -p _site/web _site/eval _site/docs
+          cp "$src/index.html" _site/
+          cp "$src"/web/*.html "$src"/web/*_data.js _site/web/
+          cp "$src"/eval/*.json _site/eval/
+          cp "$src/README.md" "$src/SPEC.md" "$src/EVIDENCE.md" "$src/LICENSE" _site/
+          (cd "$src" && find docs -type f -name '*.md' -print0 | xargs -0 cp --parents -t ../_site)
+
+      - name: Verify staged site
+        run: |
+          set -euo pipefail
+          for f in index.html web/judge.html eval/live_db_report.json eval/faers_results.json; do
+            test -s "_site/$f" || { echo "::error::missing _site/$f"; exit 1; }
+          done
+          leaked="$(find _site \( -name '*.py' -o -name '.env*' -o -name '.venv' -o -name '*.pyc' -o -name '*.sql' \) -print)"
+          if [ -n "$leaked" ]; then
+            echo "::error::non-allowlisted files staged:"
+            echo "$leaked"
+            exit 1
+          fi
+          find _site -type f | sort
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
