@@ -378,8 +378,11 @@ Cycle 7 transitions `Clinical-ELSI-Guard` from internal verification to a judge-
 - Keep the hosted Judge Console zero-config and static so reviewers can inspect verdicts and evidence immediately in the browser.
 
 ### 3. Gate G7 Exit Criteria
-- [ ] `mistral-review-pr --provider mistral` returns `APPROVE` on PR #4.
+- [x] `mistral-review-pr --provider mistral` (`mistral/mistral-large-latest`) returned `APPROVE` on PR #4 (`docs/reviews/g7-release-mistral-audit.md`, `BLOCK 0 · FIX 0 · NIT 1`).
 - [ ] All CI checks are green on PR #4 and on `master` after merge.
 - [ ] GitHub Pages deploys cleanly and `https://drahmed7887.github.io/ghw-open-source-week/web/judge.html` returns live `HTTP 200`.
 - [ ] Repository metadata (description, homepage URL, and topics) is updated for `Clinical-ELSI-Guard`.
 - [ ] Annotated `v0.1.0` tag and public GitHub Release are published from verified `master`.
+
+#### Gate G7 audit record
+- **Audit file**: `docs/reviews/g7-release-mistral-audit.md` (`VERDICT: APPROVE`, SHA-pinned `.github/workflows/pages.yml`, static CSP-hardened `index.html`, showcase `README.md`, and live CI verification pending PR #4 merge and Pages deployment).
