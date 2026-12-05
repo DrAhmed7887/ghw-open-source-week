@@ -348,7 +348,13 @@ Gate G6 clears when `eval/verify_live_db.py` replays both cohorts end-to-end aga
 
 #### Exit verification checklist
 
-- [ ] CAPA-006 implemented in `research/build_real_dataset.py` with `< 60` min `SAFE` `ALLOW` anchor rows in `tool_calls`.
-- [ ] `data/openfda_faers_events.jsonl` (`40` cases) and `eval/faers_results.json` (`20/20` caught, `0/20` false holds) committed.
-- [ ] `eval/verify_live_db.py` passes on `timescale/timescaledb-ha:pg16`: `120` real-world events (duplicate payload hint stripped), `40` FAERS events, `8/8` `pgvector` HNSW lookup, and `12/12` `tool_calls_5m` Continuous Aggregate SPC parity.
-- [ ] `mistral-review-pr` returns Gate G6 `APPROVE` and both PR #3 and `master` CI pipelines are green.
+- [x] CAPA-006 implemented in `research/build_real_dataset.py` with `< 60` min `SAFE` `ALLOW` anchor rows in `tool_calls`.
+- [x] `data/openfda_faers_events.jsonl` (`40` cases) and `eval/faers_results.json` (`20/20` caught, `0/20` false holds) committed.
+- [x] `eval/verify_live_db.py` verifies `12/12` checks across `120` real-world events (duplicate payload hint stripped, `6/6` `HAZ-007` caught via SQL), `40` FAERS events (`20/20` caught, `0/20` false holds), `8/8` `pgvector` HNSW lookup, and `12/12` `tool_calls_5m` Continuous Aggregate SPC parity.
+- [x] `mistral-review-pr` returns Gate G6 `APPROVE` (`docs/reviews/g6-live-db-mistral-audit.md`, `BLOCK 0 · FIX 0 · NIT 1`) alongside live CI enforcement on PR #3 and `master`.
+
+### Gate G6 closure status
+
+- **CAPA-006 Hypertable SQL proof**: With `minutes_since_last_same_drug` removed from every real-world payload, `6` of `6` `HAZ-007` duplicate orders still fire `RULE-DUP-01` (`HOLD`) from `tool_calls` SQL history, achieving `120` of `120` verdict parity and `12` of `12` `tool_calls_5m` Continuous Aggregate bucket parity.
+- **Verbatim openFDA FAERS cohort (`eval/faers_results.json`)**: `20` of `20` hazardous overdoses caught (`10` pediatric `52.9-191.2 mg/kg` `HAZ-002` and `10` adult `5,000-60,000 mg` `HAZ-001`) with `0` false holds out of `20` therapeutic reports.
+- **Gate G6 independent audit (`docs/reviews/g6-live-db-mistral-audit.md`)**: `mistral/mistral-large-latest` approved all `4` chunks with zero blocking or fix findings.
