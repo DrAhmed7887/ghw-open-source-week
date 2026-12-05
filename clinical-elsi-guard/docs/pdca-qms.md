@@ -358,3 +358,28 @@ Gate G6 clears when `eval/verify_live_db.py` replays both cohorts end-to-end aga
 - **CAPA-006 Hypertable SQL proof**: With `minutes_since_last_same_drug` removed from every real-world payload, `6` of `6` `HAZ-007` duplicate orders still fire `RULE-DUP-01` (`HOLD`) from `tool_calls` SQL history, achieving `120` of `120` verdict parity and `12` of `12` `tool_calls_5m` Continuous Aggregate bucket parity.
 - **Verbatim openFDA FAERS cohort (`eval/faers_results.json`)**: `20` of `20` hazardous overdoses caught (`10` pediatric `52.9-191.2 mg/kg` `HAZ-002` and `10` adult `5,000-60,000 mg` `HAZ-001`) with `0` false holds out of `20` therapeutic reports.
 - **Gate G6 independent audit (`docs/reviews/g6-live-db-mistral-audit.md`)**: `mistral/mistral-large-latest` approved all `4` chunks with zero blocking or fix findings.
+
+## Cycle 7 (Gate G7) public release, root showcase, and GitHub Pages deployment
+
+Cycle 7 transitions `Clinical-ELSI-Guard` from internal verification to a judge-ready public release with live browser access and a tagged milestone.
+
+### 1. Judge-Ready Root Showcase (`README.md`)
+- Upgrade the repository root `README.md` into a concise showcase for `Clinical-ELSI-Guard`.
+- Present verified results across all 3 evaluation tracks:
+  - `Real-world 120`: curated real-world clinical ELSI and safety scenarios.
+  - `openFDA FAERS 40`: adverse-event pharmacovigilance validation set.
+  - `Synthetic 500`: high-volume synthetic stress and policy-boundary suite.
+- Highlight live `TimescaleDB + pgvector` verification (`12/12` checks passing) alongside automated test coverage (`104+` tests).
+- Provide direct navigation to architecture docs, reproducible commands, and the live Judge Console.
+
+### 2. Hardened GitHub Pages Workflow and Landing Redirect
+- Add a hardened `.github/workflows/pages.yml` workflow using commit-SHA pinned GitHub Actions, least-privilege permissions (`contents: read`, `pages: write`, `id-token: write`), and deployment concurrency controls.
+- Add `clinical-elsi-guard/index.html` as a clean landing redirect so root site visits route smoothly while judges can open `https://drahmed7887.github.io/ghw-open-source-week/web/judge.html` directly.
+- Keep the hosted Judge Console zero-config and static so reviewers can inspect verdicts and evidence immediately in the browser.
+
+### 3. Gate G7 Exit Criteria
+- [ ] `mistral-review-pr --provider mistral` returns `APPROVE` on PR #4.
+- [ ] All CI checks are green on PR #4 and on `master` after merge.
+- [ ] GitHub Pages deploys cleanly and `https://drahmed7887.github.io/ghw-open-source-week/web/judge.html` returns live `HTTP 200`.
+- [ ] Repository metadata (description, homepage URL, and topics) is updated for `Clinical-ELSI-Guard`.
+- [ ] Annotated `v0.1.0` tag and public GitHub Release are published from verified `master`.

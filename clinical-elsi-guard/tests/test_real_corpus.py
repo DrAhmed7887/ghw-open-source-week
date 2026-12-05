@@ -403,3 +403,37 @@ def test_openfda_faers_corpus_and_eval(tmp_path: Path) -> None:
     assert report["pgvector"]["lookups_matched"] == 8
     assert report["openfda_faers"]["caught_by_hazard"] == {"HAZ-001": 10, "HAZ-002": 10}
     assert "postgresql://" not in report_path.read_text(encoding="utf-8")
+
+
+# ---------------------------------------------------------------------------------------
+# Cycle 7: root showcase README, Pages landing redirect and hardened Pages workflow
+# ---------------------------------------------------------------------------------------
+
+DASHES = ("—", "–")
+PAGES_URL = "https://drahmed7887.github.io/ghw-open-source-week/web/judge.html"
+
+
+def test_root_showcase_and_pages_entry() -> None:
+    landing = (ROOT / "index.html").read_text(encoding="utf-8")
+    assert 'content="0; url=web/judge.html"' in landing
+    assert '<link rel="canonical" href="web/judge.html">' in landing
+    assert '<a class="primary" href="web/judge.html">' in landing
+    assert 'href="eval/live_db_report.json"' in landing and 'href="eval/real_results.json"' in landing
+    assert "innerHTML" not in landing and "<script" not in landing.lower()
+    assert not re.search(r"\son[a-z]+\s*=", landing), "inline event handler"
+    assert not any(d in landing for d in DASHES)
+
+    readme = (ROOT.parent / "README.md").read_text(encoding="utf-8")
+    assert PAGES_URL in readme
+    for figure in ("40 / 40", "0 / 80", "20 / 20", "0 / 20", "120 / 120", "0 / 380", "12 / 12"):
+        assert f"`{figure}`" in readme, figure
+    assert "open.fda.gov" in readme and "```mermaid" in readme
+    assert not any(d in readme for d in DASHES)
+    assert "/Users/" not in readme and "/home/" not in readme and str(ROOT) not in readme
+
+    workflow = (ROOT.parent / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+    for pin in ("configure-pages@983d7736", "upload-pages-artifact@56afc609", "deploy-pages@d6db9016"):
+        assert pin in workflow, pin
+    uses = re.findall(r"uses:\s*(\S+)", workflow)
+    assert uses and all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", ref) for ref in uses), uses
+    assert "persist-credentials: false" in workflow and "cancel-in-progress: false" in workflow
