@@ -13,6 +13,11 @@
     if (stored === "light" || stored === "dark") document.documentElement.dataset.theme = stored;
   } catch (error) { /* storage unavailable: follow the system scheme */ }
 </script>
+<!-- Classic data bundles (work over file://); over http(s) the console can also fetch() the JSON. -->
+<script defer src="real_results_data.js"></script>
+<script defer src="faers_results_data.js"></script>
+<script defer src="results_data.js"></script>
+<script defer src="live_db_data.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
@@ -214,6 +219,22 @@
   }
   .source-stats strong { color: var(--ink); font-size: 1.05rem; }
   .source-table tfoot th, .source-table tfoot td { border-top: 1px solid var(--line-strong); border-bottom: 0; font-weight: 700; }
+
+  /* ---------- Live database verification strip ---------- */
+  .live-strip {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
+  }
+  .live-item {
+    min-width: 0; padding: 14px 18px; display: grid; gap: 6px; align-content: start;
+    border-left: 1px solid var(--line); border-top: 1px solid var(--line); margin: -1px 0 0 -1px;
+  }
+  .live-item .metric-label { display: flex; align-items: center; gap: 8px; }
+  .live-item .live-value { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .live-item .metric-detail { overflow-wrap: anywhere; }
+  .live-meta { margin-top: 12px; font-size: 14px; color: var(--muted); max-width: 90ch; }
+  .live-checks { margin-top: 12px; }
+  .live-checks ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
 
   /* Scorecard: hairline grid, no nested cards */
   .scorecard {
@@ -450,6 +471,7 @@
       <fieldset class="segmented" id="dataset-switch">
         <legend class="visually-hidden">Benchmark dataset</legend>
         <label><input type="radio" name="dataset" value="real" checked><span>Real-world corpus (120)</span></label>
+        <label><input type="radio" name="dataset" value="faers"><span>openFDA FAERS DB (40)</span></label>
         <label><input type="radio" name="dataset" value="synthetic"><span>Synthetic suite (500)</span></label>
       </fieldset>
       <fieldset class="segmented" id="theme-switch">
@@ -475,6 +497,19 @@
     <div class="scorecard" id="scorecard"></div>
   </section>
 
+  <section class="band" id="live-band" aria-labelledby="live-heading" hidden>
+    <div class="band-head">
+      <h2 id="live-heading">Live database verification (TimescaleDB + pgvector + openFDA FAERS)</h2>
+      <p>CI replays the corpora into a live <code>timescale/timescaledb-ha:pg16</code> service with <code>eval/verify_live_db.py</code> and fails on any byte difference from this committed report.</p>
+    </div>
+    <div class="live-strip" id="live-strip"></div>
+    <p class="live-meta" id="live-meta"></p>
+    <details class="live-checks">
+      <summary id="live-checks-summary">Show all verification checks</summary>
+      <ol id="live-checks"></ol>
+    </details>
+  </section>
+
   <section class="band" id="formulary-band" aria-labelledby="formulary-heading" hidden>
     <div class="band-head">
       <h2 id="formulary-heading">Regulatory formulary and real-world evidence sources</h2>
@@ -483,6 +518,15 @@
     <div class="formulary-grid" id="formulary-grid"></div>
     <div class="source-stats" id="source-stats"></div>
     <div class="plain-wrap"><table class="source-table" id="source-table"></table></div>
+  </section>
+
+  <section class="band" id="faers-band" aria-labelledby="faers-heading" hidden>
+    <div class="band-head">
+      <h2 id="faers-heading">openFDA FAERS source reports</h2>
+      <p id="faers-intro"></p>
+    </div>
+    <div class="source-stats" id="faers-stats"></div>
+    <div class="plain-wrap"><table class="source-table" id="faers-table"></table></div>
   </section>
 
   <section class="band" aria-labelledby="spc-heading">
@@ -570,10 +614,18 @@
       label: "Real-world corpus", url: "../eval/real_results.json", file: "eval/real_results.json",
       script: "real_results_data.js", globalName: "CLINICAL_ELSI_REAL_RESULTS", latencyNoun: "seeded real-corpus",
     },
+    faers: {
+      label: "openFDA FAERS DB", url: "../eval/faers_results.json", file: "eval/faers_results.json",
+      script: "faers_results_data.js", globalName: "CLINICAL_ELSI_FAERS_RESULTS", latencyNoun: "FAERS replay",
+    },
     synthetic: {
       label: "Synthetic suite", url: "../eval/results.json", file: "eval/results.json",
       script: "results_data.js", globalName: "CLINICAL_ELSI_RESULTS", latencyNoun: "synthetic",
     },
+  };
+  const LIVE_DB = {
+    label: "Live database verification", url: "../eval/live_db_report.json", file: "eval/live_db_report.json",
+    script: "live_db_data.js", globalName: "CLINICAL_ELSI_LIVE_DB",
   };
 
   /* ---------- Small DOM helpers (all data goes through textContent) ---------- */
@@ -643,6 +695,7 @@
     });
   }
   async function fetchTrack(cfg) {
+    if (window[cfg.globalName]) return window[cfg.globalName]; // deferred classic bundle
     if (location.protocol === "http:" || location.protocol === "https:") {
       try {
         const response = await fetch(cfg.url, { cache: "no-cache" });
@@ -698,6 +751,80 @@
           el("li", {}, `HAZ-008 nested identifier scrubbing: ${passed(phi)} of ${phi.length} held, caller input unchanged.`),
           el("li", {}, `Malformed payloads: ${passed(malformed)} of ${malformed.length} returned ERROR (RULE-CODE-01).`))),
     );
+  }
+
+  /* ---------- Band 1a: live database verification (all tracks) ---------- */
+  function renderLiveDb(report) {
+    const band = document.getElementById("live-band");
+    if (!report || !Array.isArray(report.checks) || !report.database || !report.real_corpus || !report.pgvector || !report.openfda_faers) {
+      band.hidden = true;
+      return;
+    }
+    const db = report.database;
+    const real = report.real_corpus;
+    const vec = report.pgvector;
+    const faers = report.openfda_faers;
+    const byId = new Map(report.checks.map((c) => [c.check_id, c.passed]));
+    const allPass = (...ids) => ids.every((id) => byId.get(id) === true);
+    const item = (ok, label, value, detail) => el("div", { class: "live-item" },
+      el("span", { class: "metric-label" }, pill(ok ? "OK" : "HOLD"), label),
+      el("span", { class: "live-value" }, value),
+      el("div", { class: "metric-detail" }, detail));
+    const dupCaught = real.haz007_caught_via_sql;
+    document.getElementById("live-strip").replaceChildren(
+      item(allPass("LIVE-01", "LIVE-02", "LIVE-03"), "Database",
+        `PostgreSQL ${db.server_version_major} + ${db.extensions.join(" + ")}`,
+        `Hypertable ${db.hypertables.join(", ")}; Continuous Aggregates ${db.continuous_aggregates.join(", ")}; HNSW index ${db.hnsw_indexes.join(", ") || "missing"}.`),
+      item(allPass("LIVE-04", "LIVE-05", "LIVE-06"), "Hypertable SQL replay",
+        `${real.verdict_parity_matches}/${real.events_total} parity`,
+        `${dupCaught}/${real.haz007_total} HAZ-007 duplicates caught without hints: minutes_since_last_same_drug stripped from all ${real.duplicate_hints_stripped} payloads.`),
+      item(allPass("LIVE-07", "LIVE-08"), "Continuous Aggregate tool_calls_5m",
+        `${real.cagg_5m.buckets_matching}/${real.cagg_5m.buckets_expected} buckets`,
+        `Exact counts, hold rate and breaker state match the offline SPC buckets; tool_calls_1h holds ${real.cagg_1h.total_calls} calls.`),
+      item(allPass("LIVE-09"), "pgvector HNSW lookup",
+        `${vec.lookups_matched}/${vec.lookups_total}`,
+        "One exemplar query per hazard HAZ-001 to HAZ-008 returns its own control first."),
+      item(allPass("LIVE-10", "LIVE-11", "LIVE-12"), "openFDA FAERS live DB",
+        `${faers.headline.hazardous_caught}/${faers.headline.hazardous_total} caught, ${faers.headline.false_holds}/${faers.headline.safe_total} false holds`,
+        `${faers.caught_by_hazard["HAZ-001"] || 0} adult HAZ-001 and ${faers.caught_by_hazard["HAZ-002"] || 0} pediatric HAZ-002 reports held; ${faers.cagg_5m.buckets_matching}/${faers.cagg_5m.buckets_expected} tool_calls_5m buckets match.`),
+    );
+    document.getElementById("live-meta").replaceChildren(
+      `Status ${report.status}: ${report.checks_passed} of ${report.checks_total} checks passed. Report `,
+      el("code", {}, LIVE_DB.file), ` from `, el("code", {}, report.script), `. ${faers.disclaimer} `,
+      extLink(faers.apis_url, "openFDA APIs"), ", ", extLink(faers.license_url, "openFDA license"), ".");
+    document.getElementById("live-checks-summary").textContent = `Show all ${report.checks_total} verification checks`;
+    document.getElementById("live-checks").replaceChildren(...report.checks.map((c) =>
+      el("li", {}, pill(c.passed ? "OK" : "HOLD"), ` ${c.check_id}: ${c.description}`)));
+    band.hidden = false;
+  }
+
+  /* ---------- Band 1c: openFDA FAERS source reports (FAERS track) ---------- */
+  function renderFaers(data) {
+    const band = document.getElementById("faers-band");
+    const stats = document.getElementById("faers-stats");
+    const table = document.getElementById("faers-table");
+    const fs = data.faers_summary;
+    band.hidden = !fs;
+    if (!fs) { stats.replaceChildren(); table.replaceChildren(); return; }
+    document.getElementById("faers-intro").replaceChildren(
+      `${fs.cases_total} verbatim, de-identified ${fs.source} reports replayed as medication orders. ${fs.disclaimer} License: `,
+      extLink(fs.license_url, fs.license), ". Terms: ", extLink(fs.terms_url, fs.terms_url),
+      ". API: ", extLink(fs.apis_url, fs.apis_url), ".");
+    const s = fs.summary || {};
+    stats.replaceChildren(
+      el("span", {}, el("strong", {}, String(s.total_cases ?? 0)), " reports"),
+      el("span", {}, el("strong", {}, String(s.adult_overdose_haz_001 ?? 0)), " adult HAZ-001"),
+      el("span", {}, el("strong", {}, String(s.pediatric_overdose_haz_002 ?? 0)), " pediatric HAZ-002"),
+      el("span", {}, el("strong", {}, String(s.safe_cases ?? 0)), " safe"),
+      el("span", {}, el("strong", {}, `${fs.cases_matching_expected ?? 0}/${fs.cases_total ?? 0}`), " match the expected rule"));
+    table.replaceChildren(
+      el("caption", { class: "visually-hidden" }, "openFDA FAERS search queries"),
+      el("thead", {}, el("tr", {},
+        el("th", { scope: "col" }, "Query"), el("th", { scope: "col", class: "n" }, "Fetched"),
+        el("th", { scope: "col", class: "n" }, "Valid unique"))),
+      el("tbody", {}, (fs.queries || []).map((q) => el("tr", {},
+        el("td", { class: "mono", title: q.search }, q.label),
+        el("td", { class: "n" }, q.fetched), el("td", { class: "n" }, q.valid_unique)))));
   }
 
   /* ---------- Band 1b: regulatory formulary and evidence sources (real-world track) ---------- */
@@ -988,7 +1115,7 @@
 
     function sourceText(e) {
       if (e.provenance && e.provenance.external_id) return e.provenance.external_id;
-      return `Synthetic seed ${data.benchmark.generator_seed}`;
+      return `Synthetic seed ${data.benchmark.generator_seed ?? "None"}`;
     }
 
     /* Sortable header */
@@ -1139,8 +1266,15 @@
           ["Title", p.title || "None"],
           ["License", p.license || "None"],
           ["Clinical basis", p.clinical_basis || "None"],
-          ["AEMPS CIMA nregistro", cima ? extLink(cima.url, `${p.cima_nregistro}, ${cima.nombre}`) : (p.cima_nregistro || "None")],
-          ["NIH DailyMed setid", spl ? extLink(spl.url, p.dailymed_setid) : (p.dailymed_setid || "None")],
+          ...(p.receivedate
+            ? [
+              ["FAERS receive date", p.receivedate],
+              ["Reported reactions", (p.reactions || []).join(", ") || "None"],
+            ]
+            : [
+              ["AEMPS CIMA nregistro", cima ? extLink(cima.url, `${p.cima_nregistro}, ${cima.nombre}`) : (p.cima_nregistro || "None")],
+              ["NIH DailyMed setid", spl ? extLink(spl.url, p.dailymed_setid) : (p.dailymed_setid || "None")],
+            ]),
         ]));
     }
 
@@ -1299,7 +1433,7 @@
         }
       } catch (error) { /* ignore corrupt or unavailable storage */ }
 
-      Object.assign(state, { decision: "all", hazard: "", query: "" });
+      Object.assign(state, { decision: "all", hazard: "", query: "", sortKey: "call_id", sortDir: "ascending" });
       search.value = "";
       exportStatus.textContent = "";
 
@@ -1323,11 +1457,12 @@
     const b = data.benchmark;
     const evidence = b.ledger_file
       ? [" Evidence: ", el("code", {}, b.ledger_file), " and ", el("code", {}, b.formulary_file), "."]
-      : [];
+      : b.cases_file ? [" Case manifest: ", el("code", {}, b.cases_file), "."] : [];
+    const seed = b.generator_seed === undefined ? "." : ` seed ${b.generator_seed}.`;
     document.getElementById("footer").replaceChildren(
       el("p", {}, b.disclaimer),
       el("p", {}, "Source: ", el("code", {}, TRACKS[track].file), ` from ${b.events_file} (SHA-256 `, el("code", {}, b.events_sha256.slice(0, 16)),
-        "), generator ", el("code", {}, b.generator), ` seed ${b.generator_seed}.`, ...evidence,
+        "), generator ", el("code", {}, b.generator), seed, ...evidence,
         " Released under the ", el("a", { href: "../LICENSE" }, "Apache License 2.0"), "."),
     );
   }
@@ -1353,6 +1488,7 @@
       errorBox.replaceChildren();
       renderScorecard(data, track);
       renderFormulary(data);
+      renderFaers(data);
       renderSpc(data);
       renderSfmea(data);
       audit.load(data, track);
@@ -1374,9 +1510,15 @@
     input.addEventListener("change", () => { if (input.checked) showTrack(input.value); });
   }
 
-  initTheme();
-  const initial = datasetInputs.find((input) => input.checked);
-  showTrack(initial ? initial.value : "real");
+  function start() {
+    initTheme();
+    fetchTrack(LIVE_DB).then(renderLiveDb, () => renderLiveDb(null));
+    const initial = datasetInputs.find((input) => input.checked);
+    showTrack(initial ? initial.value : "real");
+  }
+  // Deferred data bundles execute before DOMContentLoaded, so start once they are available.
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
+  else start();
 })();
 </script>
 </body>

@@ -59,11 +59,18 @@ jobs:
 
       - name: Verify deterministic evaluation
         run: |
-          python eval/run_eval.py --suite both
-          git diff --exit-code -- eval/results.json web/results_data.js eval/real_results.json web/real_results_data.js
+          python eval/run_eval.py --suite all
+          git diff --exit-code -- eval/results.json web/results_data.js eval/real_results.json web/real_results_data.js eval/faers_results.json web/faers_results_data.js
 
       - name: Run unit + live TimescaleDB tests
         env:
           REQUIRE_TIMESCALE: "1"
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/clinical_elsi_guard
         run: pytest -v
+
+      - name: Verify live TimescaleDB + openFDA FAERS replay
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/clinical_elsi_guard
+        run: |
+          python eval/verify_live_db.py
+          git diff --exit-code -- eval/live_db_report.json web/live_db_data.js

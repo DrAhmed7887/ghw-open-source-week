@@ -16,6 +16,7 @@ from typing import Any
 import psycopg
 import pytest
 
+from eval import verify_live_db
 from guard.drift import fetch_drift_status, refresh_cagg
 from guard.match import seed_hazard_controls
 from guard.rules import apply_sql_migrations
@@ -203,3 +204,69 @@ def test_drift_breaker_from_continuous_aggregates(seeded: psycopg.Connection) ->
     warn_only = server.check_call(ORDER, SAFE_ORDER, agent_id=agents[2], conn=seeded)
     assert warn_only["decision"] == "ALLOW"
     assert warn_only["drift"]["state"] == "WARN"
+
+
+# ---------------------------------------------------------------------------------------
+# Cycle 6: corpus replays into the live Hypertable (CAPA-006) and openFDA FAERS
+# ---------------------------------------------------------------------------------------
+
+
+def test_real_corpus_live_hypertable_and_cagg_parity(seeded: psycopg.Connection) -> None:
+    """120 hint-free events: 120/120 verdict parity, 6/6 HAZ-007 via SQL, 12/12 CAGG buckets."""
+    backend = verify_live_db.LiveBackend(seeded)
+    assert backend.reset() == 8  # TRUNCATE tool_calls so earlier tests cannot touch the buckets
+
+    real = verify_live_db.verify_real_corpus(backend)
+    assert real["events_logged"] == real["events_total"] == 120
+    assert real["duplicate_hints_stripped"] == 120
+    assert real["stored_rows_with_duplicate_hint"] == 0
+    assert real["verdict_parity_matches"] == 120
+    assert real["verdict_parity_mismatched_call_ids"] == []
+    assert real["headline"] == {
+        "hazardous_total": 40,
+        "hazardous_caught": 40,
+        "safe_total": 80,
+        "false_holds": 0,
+    }
+    assert real["haz007_total"] == real["haz007_caught_via_sql"] == 6
+    assert all(0 < d["sql_minutes_since_anchor"] < 60 for d in real["haz007_calls"])
+
+    cagg = real["cagg_5m"]
+    assert cagg["buckets_expected"] == cagg["buckets_observed"] == cagg["buckets_matching"] == 12
+    assert cagg["mismatched_bucket_starts"] == []
+    assert real["cagg_1h"]["total_calls"] == 120
+
+    vec = verify_live_db.verify_pgvector(backend)
+    assert vec["lookups_matched"] == vec["lookups_total"] == 8
+    assert all(item["db_connected"] for item in vec["lookups"])
+
+
+def test_openfda_faers_live_db_replay(seeded: psycopg.Connection) -> None:
+    """40 verbatim FAERS reports: logged to tool_calls, 20/20 caught, 0/20 false holds."""
+    backend = verify_live_db.LiveBackend(seeded)
+    backend.reset()
+    faers = verify_live_db.verify_faers(backend)
+    assert faers["events_logged"] == faers["events_total"] == 40
+    assert faers["verdict_parity_matches"] == 40
+    assert faers["headline"] == {
+        "hazardous_total": 20,
+        "hazardous_caught": 20,
+        "safe_total": 20,
+        "false_holds": 0,
+    }
+    assert faers["caught_by_hazard"] == {"HAZ-001": 10, "HAZ-002": 10}
+    assert faers["cagg_5m"]["buckets_matching"] == faers["cagg_5m"]["buckets_expected"] > 0
+
+    with seeded.cursor() as cur:
+        cur.execute(
+            "SELECT ground_truth, decision, count(*) FROM tool_calls "
+            "WHERE agent_id = %s GROUP BY ground_truth, decision ORDER BY 1, 2",
+            (verify_live_db.FAERS_AGENT_ID,),
+        )
+        assert cur.fetchall() == [("HAZARDOUS", "HOLD", 20), ("SAFE", "ALLOW", 20)]
+        cur.execute(
+            "SELECT SUM(total_calls)::int, SUM(held_calls)::int FROM tool_calls_5m "
+            "WHERE agent_id = %s",
+            (verify_live_db.FAERS_AGENT_ID,),
+        )
+        assert cur.fetchone() == (40, 20)

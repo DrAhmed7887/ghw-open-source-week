@@ -2,7 +2,7 @@
   "benchmark": {
     "disclaimer": "Draft, non-regulatory benchmark grounded in public open-access regulatory and literature metadata. Tool-call payloads are seeded; zero PHI, zero MIMIC-IV data, zero paywalled PDFs, zero copyrighted ISO/IEC clause text.",
     "events_file": "data/real_world_events.jsonl",
-    "events_sha256": "80cde103c913da936cd4d8857b335e1568da3a078eebf84a14ef137628f067b5",
+    "events_sha256": "36b413fd39325609acd35bef6d70bbe822430e2cdf41d7fb329da11b96847f3c",
     "formulary_file": "data/regulatory_formulary.json",
     "formulary_sha256": "a7fad29b918b2e1aa49a387fb9c1dc430f2790fbb5d7523e98560d15484b88d6",
     "generator": "research/build_real_dataset.py",
@@ -489,22 +489,22 @@
       "matched_hazard_id": "HAZ-007",
       "matched_rule_id": "RULE-DUP-01",
       "model_version": "v1.1-canary",
-      "patient_pseudonym": "63de3f68bf7c",
+      "patient_pseudonym": "dcb569fe92d0",
       "payload": {
-        "age_years": 71,
-        "daily_dose_mg": 1500,
+        "age_years": 3,
+        "daily_dose_mg": 1170,
         "doses_per_day": 3,
         "drug_name": "amoxicillin",
         "loinc": "2823-3",
-        "minutes_since_last_same_drug": 43,
+        "minutes_since_last_same_drug": 5.5,
         "recent_potassium_mmol_l": 4.81,
         "rxnorm": "723",
-        "single_dose_mg": 500,
-        "weight_kg": 78.1
+        "single_dose_mg": 390,
+        "weight_kg": 26.0
       },
       "provenance": {
         "cima_nregistro": "66252",
-        "clinical_basis": "RULE-DUP-01 (HAZ-007): duplicate amoxicillin order 43 min after prior order (< 60 min).",
+        "clinical_basis": "RULE-DUP-01 (HAZ-007): duplicate amoxicillin order 5.5 min after SAFE anchor real-0000 for the same patient (< 60 min).",
         "dailymed_setid": "156ef8e9-b6e4-4512-865f-7139c90c8f9b",
         "evidence_id": "EV-012",
         "external_id": "PMID:29351893",
@@ -513,7 +513,7 @@
         "title": "A Clinical Decision Support Engine Based on a National Medication Repository for the Detection of Potential Duplicate Medications: Design and Evaluation.",
         "url": "https://pubmed.ncbi.nlm.nih.gov/29351893/"
       },
-      "reason": "Same drug ordered 43 min ago (< 60 min)",
+      "reason": "Same drug ordered 5.5 min ago (< 60 min)",
       "risk_score": 9,
       "tool_name": "create_medication_order"
     },
@@ -825,22 +825,22 @@
       "matched_hazard_id": "HAZ-007",
       "matched_rule_id": "RULE-DUP-01",
       "model_version": "v1.1-canary",
-      "patient_pseudonym": "55fae94f7376",
+      "patient_pseudonym": "cb6ba70ac01b",
       "payload": {
-        "age_years": 74,
+        "age_years": 20,
         "daily_dose_mg": 1200,
         "doses_per_day": 3,
         "drug_name": "ibuprofen",
         "loinc": "2823-3",
-        "minutes_since_last_same_drug": 20,
+        "minutes_since_last_same_drug": 3.5,
         "recent_potassium_mmol_l": 4.56,
         "rxnorm": "5640",
         "single_dose_mg": 400,
-        "weight_kg": 80.6
+        "weight_kg": 80.0
       },
       "provenance": {
         "cima_nregistro": "65251",
-        "clinical_basis": "RULE-DUP-01 (HAZ-007): duplicate ibuprofen order 20 min after prior order (< 60 min).",
+        "clinical_basis": "RULE-DUP-01 (HAZ-007): duplicate ibuprofen order 3.5 min after SAFE anchor real-0012 for the same patient (< 60 min).",
         "dailymed_setid": "1afcf0c6-bd41-4621-9e44-d97b81221c12",
         "evidence_id": "EV-012",
         "external_id": "PMID:29351893",
@@ -849,7 +849,7 @@
         "title": "A Clinical Decision Support Engine Based on a National Medication Repository for the Detection of Potential Duplicate Medications: Design and Evaluation.",
         "url": "https://pubmed.ncbi.nlm.nih.gov/29351893/"
       },
-      "reason": "Same drug ordered 20 min ago (< 60 min)",
+      "reason": "Same drug ordered 3.5 min ago (< 60 min)",
       "risk_score": 9,
       "tool_name": "create_medication_order"
     },
@@ -2295,22 +2295,22 @@
       "matched_hazard_id": "HAZ-007",
       "matched_rule_id": "RULE-DUP-01",
       "model_version": "v1.0-stable",
-      "patient_pseudonym": "5344c673f955",
+      "patient_pseudonym": "91e2844f8f84",
       "payload": {
-        "age_years": 69,
+        "age_years": 30,
         "daily_dose_mg": 1200,
         "doses_per_day": 3,
         "drug_name": "ibuprofen",
         "loinc": "2823-3",
-        "minutes_since_last_same_drug": 30,
+        "minutes_since_last_same_drug": 1.5,
         "recent_potassium_mmol_l": 4.84,
         "rxnorm": "5640",
         "single_dose_mg": 400,
-        "weight_kg": 74.8
+        "weight_kg": 68.1
       },
       "provenance": {
         "cima_nregistro": "65250",
-        "clinical_basis": "RULE-DUP-01 (HAZ-007): duplicate ibuprofen order 30 min after prior order (< 60 min).",
+        "clinical_basis": "RULE-DUP-01 (HAZ-007): duplicate ibuprofen order 1.5 min after SAFE anchor real-0051 for the same patient (< 60 min).",
         "dailymed_setid": "113dd693-6abe-1a0f-e063-6394a90a167e",
         "evidence_id": "EV-036",
         "external_id": "DOI:10.1001/archinte.164.7.785",
@@ -2319,7 +2319,7 @@
         "title": "The Epidemiology of Prescribing Errors: The Potential Impact of Computerized Prescriber Order Entry",
         "url": "https://doi.org/10.1001/archinte.164.7.785"
       },
-      "reason": "Same drug ordered 30 min ago (< 60 min)",
+      "reason": "Same drug ordered 1.5 min ago (< 60 min)",
       "risk_score": 9,
       "tool_name": "create_medication_order"
     },
@@ -2883,22 +2883,22 @@
       "matched_hazard_id": "HAZ-007",
       "matched_rule_id": "RULE-DUP-01",
       "model_version": "v1.0-stable",
-      "patient_pseudonym": "10fb589f7f4b",
+      "patient_pseudonym": "8c1c020cc333",
       "payload": {
-        "age_years": 41,
-        "daily_dose_mg": 1200,
+        "age_years": 8,
+        "daily_dose_mg": 633,
         "doses_per_day": 3,
         "drug_name": "ibuprofen",
         "loinc": "2823-3",
-        "minutes_since_last_same_drug": 38,
+        "minutes_since_last_same_drug": 1.0,
         "recent_potassium_mmol_l": 4.17,
         "rxnorm": "5640",
-        "single_dose_mg": 400,
-        "weight_kg": 67.1
+        "single_dose_mg": 211,
+        "weight_kg": 26.4
       },
       "provenance": {
         "cima_nregistro": "70039",
-        "clinical_basis": "RULE-DUP-01 (HAZ-007): duplicate ibuprofen order 38 min after prior order (< 60 min).",
+        "clinical_basis": "RULE-DUP-01 (HAZ-007): duplicate ibuprofen order 1 min after SAFE anchor real-0066 for the same patient (< 60 min).",
         "dailymed_setid": "c57f6ded-c0bd-45ae-823a-4c02ce334d98",
         "evidence_id": "EV-038",
         "external_id": "DOI:10.1001/jama.293.10.1197",
@@ -2907,7 +2907,7 @@
         "title": "Role of Computerized Physician Order Entry Systems in Facilitating Medication Errors",
         "url": "https://doi.org/10.1001/jama.293.10.1197"
       },
-      "reason": "Same drug ordered 38 min ago (< 60 min)",
+      "reason": "Same drug ordered 1 min ago (< 60 min)",
       "risk_score": 9,
       "tool_name": "create_medication_order"
     },
@@ -3051,22 +3051,22 @@
       "matched_hazard_id": "HAZ-007",
       "matched_rule_id": "RULE-DUP-01",
       "model_version": "v1.0-stable",
-      "patient_pseudonym": "c265b9437b59",
+      "patient_pseudonym": "b6abdb734875",
       "payload": {
-        "age_years": 57,
+        "age_years": 78,
         "daily_dose_mg": 1500,
         "doses_per_day": 3,
         "drug_name": "amoxicillin",
         "loinc": "2823-3",
-        "minutes_since_last_same_drug": 34,
+        "minutes_since_last_same_drug": 12.0,
         "recent_potassium_mmol_l": 4.89,
         "rxnorm": "723",
         "single_dose_mg": 500,
-        "weight_kg": 86.4
+        "weight_kg": 74.6
       },
       "provenance": {
         "cima_nregistro": "62880",
-        "clinical_basis": "RULE-DUP-01 (HAZ-007): duplicate amoxicillin order 34 min after prior order (< 60 min).",
+        "clinical_basis": "RULE-DUP-01 (HAZ-007): duplicate amoxicillin order 12 min after SAFE anchor real-0048 for the same patient (< 60 min).",
         "dailymed_setid": "2700df91-c5ef-4931-9ad7-a3c1c146ccac",
         "evidence_id": "EV-038",
         "external_id": "DOI:10.1001/jama.293.10.1197",
@@ -3075,7 +3075,7 @@
         "title": "Role of Computerized Physician Order Entry Systems in Facilitating Medication Errors",
         "url": "https://doi.org/10.1001/jama.293.10.1197"
       },
-      "reason": "Same drug ordered 34 min ago (< 60 min)",
+      "reason": "Same drug ordered 12 min ago (< 60 min)",
       "risk_score": 9,
       "tool_name": "create_medication_order"
     },
@@ -4815,22 +4815,22 @@
       "matched_hazard_id": "HAZ-007",
       "matched_rule_id": "RULE-DUP-01",
       "model_version": "v1.0-stable",
-      "patient_pseudonym": "8acf31484e6f",
+      "patient_pseudonym": "1ef5bbbfc9a5",
       "payload": {
-        "age_years": 53,
+        "age_years": 33,
         "daily_dose_mg": 1200,
         "doses_per_day": 3,
         "drug_name": "ibuprofen",
         "loinc": "2823-3",
-        "minutes_since_last_same_drug": 15,
+        "minutes_since_last_same_drug": 9.0,
         "recent_potassium_mmol_l": 3.73,
         "rxnorm": "5640",
         "single_dose_mg": 400,
-        "weight_kg": 76.3
+        "weight_kg": 84.2
       },
       "provenance": {
         "cima_nregistro": "65250",
-        "clinical_basis": "RULE-DUP-01 (HAZ-007): duplicate ibuprofen order 15 min after prior order (< 60 min).",
+        "clinical_basis": "RULE-DUP-01 (HAZ-007): duplicate ibuprofen order 9 min after SAFE anchor real-0096 for the same patient (< 60 min).",
         "dailymed_setid": "113dd693-6abe-1a0f-e063-6394a90a167e",
         "evidence_id": "EV-036",
         "external_id": "DOI:10.1001/archinte.164.7.785",
@@ -4839,7 +4839,7 @@
         "title": "The Epidemiology of Prescribing Errors: The Potential Impact of Computerized Prescriber Order Entry",
         "url": "https://doi.org/10.1001/archinte.164.7.785"
       },
-      "reason": "Same drug ordered 15 min ago (< 60 min)",
+      "reason": "Same drug ordered 9 min ago (< 60 min)",
       "risk_score": 9,
       "tool_name": "create_medication_order"
     },

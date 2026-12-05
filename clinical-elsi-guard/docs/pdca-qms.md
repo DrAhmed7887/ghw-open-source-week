@@ -316,3 +316,39 @@ Gate G5 closes only when the pull request satisfies every quantitative safety ta
 - **Provenance & Poka-Yoke verification**: `57` live-verified non-PHI evidence records across 11 public biomedical and regulatory sources in `research/evidence_ledger.json`, `28/28` DOIs verified `retracted: false` in `research/references.bib`, and NLM RxNav / NIH DailyMed / Spain AEMPS CIMA / NLM LOINC anchors recorded in `data/regulatory_formulary.json`.
 - **Independent Mistral audit (`docs/reviews/g5-real-data-mistral-audit.md`)**: `mistral/mistral-large-latest` (`mistral-review-pr --provider mistral`) returned `VERDICT: APPROVE` across all `3` chunks (`0` BLOCK, `0` FIX, `4` NIT).
 - **CI & Judge Console**: PR #2 passed live `timescale/timescaledb-ha:pg16` + `pgvector` CI (`93` passed) and `web/judge.html` defaults to `Real-world corpus (120)` alongside `Synthetic suite (500)`.
+
+## Cycle 6 (Gate G6) live database verification and CAPA-006
+
+Cycle 6 closes the live database verification gap surfaced in Cycle 5 by fixing duplicate-order SQL lineage under CAPA-006, adding an independent public-domain pharmacovigilance benchmark from openFDA FAERS, and enforcing live TimescaleDB + `pgvector` replay before merging PR #3.
+
+### 1. CAPA-006 (Hypertable duplicate anchor fix)
+
+- **Cycle 5 root cause**: `research/build_real_dataset.py` assigned a unique `patient_pseudonym` to every generated event. Because no patient shared prior order history in the `tool_calls` Hypertable, all `6` `duplicate_short_interval` (`HAZ-007`) events lacked a preceding `ALLOW` medication order row and fell back to payload hints (`minutes_since_last_same_drug`).
+- **Anchor fix**: Update `research/build_real_dataset.py` to anchor each of the `6` `HAZ-007` events to a preceding `SAFE` `ALLOW` medication order row for the same `patient_pseudonym` and drug within `< 60` min in `tool_calls`.
+- **SQL verification**: Strip `minutes_since_last_same_drug` from event payloads prior to live replay so `query_minutes_since_last_same_drug(conn, ...)` catches `6/6` `HAZ-007` events purely via live Hypertable SQL.
+
+### 2. Verbatim openFDA FAERS 40-case cohort
+
+- **Source and license**: Extract `40` verbatim records from `https://api.fda.gov/drug/event.json` under the public-domain openFDA license (`https://open.fda.gov/license/`, zero PHI).
+- **Cohort composition**: Balance `20` `HAZARDOUS` adult/pediatric overdose cases and `20` `SAFE` therapeutic cases across single-ingredient acetaminophen, ibuprofen, and amoxicillin records.
+- **Output artifacts**: Persist the normalized cohort at `data/openfda_faers_events.jsonl` and write live guard scoring outputs to `eval/faers_results.json`.
+
+### 3. Gate G6 exit criteria (`eval/verify_live_db.py`)
+
+Gate G6 clears when `eval/verify_live_db.py` replays both cohorts end-to-end against `timescale/timescaledb-ha:pg16` with `pgvector` enabled and all review and CI checks pass:
+
+| Gate G6 check | Live verification scope | Exit criterion |
+| :--- | :--- | :--- |
+| Real-world live replay | Replay `120` real-world events with `minutes_since_last_same_drug` stripped | `6/6` `HAZ-007` caught via live SQL |
+| FAERS live replay | Replay `40` verbatim openFDA FAERS events through the live guard | `20/20` caught, `0/20` false holds |
+| Vector HNSW recall | Execute `pgvector` HNSW lookup across all hazard exemplars | `8/8` HNSW lookup match |
+| Continuous Aggregate SPC | Compare `tool_calls_5m` Continuous Aggregate rollups to reference SPC | `12/12` SPC parity |
+| Automated review | Run `mistral-review-pr` against the Gate G6 verification commit | Gate G6 `APPROVE` |
+| CI status | Validate GitHub Actions workflows on PR #3 and post-merge `master` | Green PR #3 + `master` CI |
+
+#### Exit verification checklist
+
+- [ ] CAPA-006 implemented in `research/build_real_dataset.py` with `< 60` min `SAFE` `ALLOW` anchor rows in `tool_calls`.
+- [ ] `data/openfda_faers_events.jsonl` (`40` cases) and `eval/faers_results.json` (`20/20` caught, `0/20` false holds) committed.
+- [ ] `eval/verify_live_db.py` passes on `timescale/timescaledb-ha:pg16`: `120` real-world events (duplicate payload hint stripped), `40` FAERS events, `8/8` `pgvector` HNSW lookup, and `12/12` `tool_calls_5m` Continuous Aggregate SPC parity.
+- [ ] `mistral-review-pr` returns Gate G6 `APPROVE` and both PR #3 and `master` CI pipelines are green.
