@@ -309,3 +309,10 @@ Gate G5 closes only when the pull request satisfies every quantitative safety ta
 | Code review approval | Zero unresolved blocking review findings. | Mistral Vibe CLI review and `mistral-review-pr` approval. | Pull request review approval record |
 | Live database CI status | `100%` green automated test, provenance, and integration checks. | Live CI pipeline running `timescale/timescaledb-ha:pg16`. | Green CI workflow run log |
 | Release integration | Clean squash merge to `master` after updating Gate G5 QMS records. | Repository branch protection checks and Neon sign-off. | `master` squash-merge commit and `docs/pdca-qms.md` |
+
+### Gate G5 closure status
+
+- **Real-world benchmark (`eval/real_results.json`)**: `40` of `40` provenance-grounded hazardous calls caught (`100.0%` recall) and `0` false holds out of `80` safe calls (`0.0%` false-positive rate), with `p50 = 158 ms`, `p95 = 259 ms`, `max = 265 ms`, `12` 5-minute SPC buckets (`8 HOLD`, `4 WARN`), and `6/6` supplementary checks passed while keeping `eval/results.json` byte-identical.
+- **Provenance & Poka-Yoke verification**: `57` live-verified non-PHI evidence records across 11 public biomedical and regulatory sources in `research/evidence_ledger.json`, `28/28` DOIs verified `retracted: false` in `research/references.bib`, and NLM RxNav / NIH DailyMed / Spain AEMPS CIMA / NLM LOINC anchors recorded in `data/regulatory_formulary.json`.
+- **Independent Mistral audit (`docs/reviews/g5-real-data-mistral-audit.md`)**: `mistral/mistral-large-latest` (`mistral-review-pr --provider mistral`) returned `VERDICT: APPROVE` across all `3` chunks (`0` BLOCK, `0` FIX, `4` NIT).
+- **CI & Judge Console**: PR #2 passed live `timescale/timescaledb-ha:pg16` + `pgvector` CI (`93` passed) and `web/judge.html` defaults to `Real-world corpus (120)` alongside `Synthetic suite (500)`.
