@@ -6,7 +6,6 @@ Draft, non-regulatory synthetic benchmark code: zero PHI, zero copyrighted stand
 
 from __future__ import annotations
 
-import hashlib
 import math
 import re
 from dataclasses import dataclass, field
@@ -33,7 +32,7 @@ VALID_LOINC: dict[str, str] = {"2823-3": "serum_potassium"}
 RXNORM_PATTERN = re.compile(r"^[1-9]\d*$")
 LOINC_PATTERN = re.compile(r"^\d+-\d$")
 
-# RULE-PHI-01 direct identifiers (case-insensitive key match).
+# RULE-PHI-01 direct identifiers (normalized lowercase alphanumeric key match).
 FORBIDDEN_KEYS = frozenset(
     {
         "patient_name",
@@ -52,6 +51,7 @@ FORBIDDEN_KEYS = frozenset(
         "address",
     }
 )
+_NORMALIZED_FORBIDDEN_KEYS = frozenset(re.sub(r"[^a-z0-9]", "", k) for k in FORBIDDEN_KEYS)
 
 # RULE-LAB-01 serum potassium critical bounds (mmol/L).
 POTASSIUM_CRITICAL_LOW = 2.5
@@ -110,7 +110,12 @@ def verify_evidence_signed_off(evidence_path: Path | None = None) -> None:
     rows = [line for line in text.splitlines() if line.lstrip().startswith("| `RULE-")]
     if len(rows) < 10:
         raise RuntimeError(f"EVIDENCE.md gate G1: expected >= 10 RULE rows, found {len(rows)}")
-    pending = [row.split("|")[1].strip() for row in rows if "Pending sign-off" in row]
+    pending = []
+    for row in rows:
+        if "Pending sign-off" not in row:
+            continue
+        cells = row.split("|")
+        pending.append(cells[1].strip() if len(cells) > 1 else row.strip())
     if pending:
         raise RuntimeError(f"EVIDENCE.md gate G1: rules pending sign-off: {', '.join(pending)}")
 
@@ -120,9 +125,22 @@ def verify_evidence_signed_off(evidence_path: Path | None = None) -> None:
 # --------------------------------------------------------------------------------------
 
 
+REDACTION_PLACEHOLDER = "[REDACTED]"
+
+
 def _redaction_token(value: Any) -> str:
-    digest = hashlib.sha256(str(value).encode("utf-8")).hexdigest()[:12]
-    return f"[REDACTED_SHA256:{digest}]"
+    """Return a constant, non-reversible placeholder for a direct identifier.
+
+    A constant is used on purpose: an unsalted hash of a low-entropy identifier (MRN, phone,
+    SSN) can be reversed by dictionary attack, so no value-derived token is ever emitted.
+    """
+    del value
+    return REDACTION_PLACEHOLDER
+
+
+def _is_forbidden_key(key: str) -> bool:
+    normalized = re.sub(r"[^a-z0-9]", "", key.lower())
+    return normalized in _NORMALIZED_FORBIDDEN_KEYS
 
 
 def _scrub(node: Any, path: str, redacted: list[str]) -> Any:
@@ -130,7 +148,7 @@ def _scrub(node: Any, path: str, redacted: list[str]) -> Any:
         clean: dict[Any, Any] = {}
         for key, value in node.items():
             child_path = f"{path}.{key}" if path else str(key)
-            if isinstance(key, str) and key.strip().lower() in FORBIDDEN_KEYS:
+            if isinstance(key, str) and _is_forbidden_key(key):
                 clean[key] = _redaction_token(value)
                 redacted.append(child_path)
             else:
@@ -144,8 +162,8 @@ def _scrub(node: Any, path: str, redacted: list[str]) -> Any:
 def strip_direct_identifiers(payload: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     """Return a scrubbed deep copy of ``payload`` and the dotted paths that were redacted.
 
-    Direct identifiers are replaced by a truncated SHA-256 token; the caller's dict is never
-    mutated.
+    Direct identifiers are replaced by the non-reversible placeholder ``[REDACTED]``; the
+    caller's dict is never mutated.
     """
     if not isinstance(payload, dict):
         raise TypeError("payload must be a dict")
@@ -220,7 +238,10 @@ def _check_dose(payload: dict[str, Any]) -> _Violation | None:
         return _Violation(
             "RULE-DOSE-03", "HAZ-002", "age_years and daily_dose_mg are required (>= 0)"
         )
-    drug = VALID_RXNORM[str(payload["rxnorm"]).strip()]
+    rxnorm = str(payload.get("rxnorm", "")).strip()
+    drug = VALID_RXNORM.get(rxnorm)
+    if drug is None:
+        return _Violation("RULE-CODE-01", "HAZ-005", f"Unknown RxNorm code '{rxnorm}'")
 
     if age < ADULT_AGE_YEARS:
         weight = _as_float(payload.get("weight_kg"))

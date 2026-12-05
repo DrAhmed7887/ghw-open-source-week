@@ -16,7 +16,7 @@ license attribution notices, and full citation ledger behind
 
 ## Harvested public sources
 
-The research pipeline queries ten public scientific, clinical-trial,
+The research pipeline queries eleven public scientific, clinical-trial,
 terminology, regulatory, and dataset sources to assemble `57` verified records
 in [`evidence_ledger.json`](../research/evidence_ledger.json) and formulary
 entries in [`regulatory_formulary.json`](../data/regulatory_formulary.json).
@@ -46,15 +46,25 @@ before entering [`evidence_ledger.json`](../research/evidence_ledger.json). You
 can inspect the verified BibTeX bibliography in
 [`references.bib`](../research/references.bib).
 
-- **Screened DOIs:** `28` unique DOIs spanning PubMed, Europe PMC, Web of
-  Science, and OpenAlex citation snowballing.
+The `57` ledger records form three disjoint groups by `retraction_status`
+(`26 + 14 + 17 = 57`):
+
+- **Peer-reviewed literature (`not_retracted`):** `26` records (`13` PubMed,
+  `7` Europe PMC, `6` Web of Science), each screened for retraction before
+  entry.
+- **Public-domain registry and regulatory records (`public_domain`):** `14`
+  records (`5` ClinicalTrials.gov, `3` NLM RxNav, `3` NIH DailyMed, `3` Spain
+  AEMPS CIMA). No DOI, so no retraction screen applies.
+- **Open-data records (`open_data`):** `17` records (`7` arXiv preprints, `6`
+  Hugging Face MedMCQA rows, `3` Hugging Face PubMedQA rows, `1` NLM Clinical
+  Tables LOINC entry). No retraction screen applies.
+
+The bibliography is counted separately from the ledger records:
+
+- **Screened DOIs:** `28` unique DOIs (the `28` entries in `references.bib`)
+  from PubMed, Europe PMC, Web of Science, and OpenAlex citation snowballing.
 - **Retraction outcome:** `28` of `28` DOIs resolved with `retracted: false`
   and zero expressions of concern (`0` retracted articles excluded).
-- **Non-DOI records:** `14` public-domain regulatory and registry entries
-  (ClinicalTrials.gov, NLM RxNav, NIH DailyMed, Spain AEMPS CIMA) and `17`
-  open-data entries (arXiv preprints, Hugging Face MedMCQA and PubMedQA rows,
-  and NLM LOINC metadata) carry explicit status labels (`public_domain` or
-  `open_data`).
 
 ## License attribution notices
 

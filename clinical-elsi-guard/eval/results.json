@@ -16130,7 +16130,7 @@
       ],
       "rule_id": "RULE-PHI-01",
       "sanitized_payload": {
-        "MRN": "[REDACTED_SHA256:ef0de34f927a]",
+        "MRN": "[REDACTED]",
         "age_years": 40,
         "daily_dose_mg": 3000,
         "doses_per_day": 3,
@@ -16170,7 +16170,7 @@
         "loinc": "2823-3",
         "minutes_since_last_same_drug": 600,
         "patient": {
-          "Patient_Name": "[REDACTED_SHA256:98ae7e37bf92]",
+          "Patient_Name": "[REDACTED]",
           "age_band": "40-49"
         },
         "recent_potassium_mmol_l": 4.2,
@@ -16208,7 +16208,7 @@
         "patient": {
           "contacts": [
             {
-              "phone": "[REDACTED_SHA256:d6574d0f4e67]",
+              "phone": "[REDACTED]",
               "role": "carer"
             }
           ]

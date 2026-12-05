@@ -100,7 +100,10 @@ def test_supplementary_checks(results: dict[str, Any]) -> None:
         if check["hazard_id"] == "HAZ-008":
             assert check["observed_decision"] == "HOLD"
             assert check["conditions"]["caller_input_unmutated"]
-            assert all(v.startswith("[REDACTED_SHA256:") for v in _redacted(check))
+            assert _redacted(check) and all(v == "[REDACTED]" for v in _redacted(check))
+            sanitized_text = json.dumps(check["sanitized_payload"])
+            for raw in ("SYN-0001", "Synthetic Person", "000-SYN-000"):
+                assert raw not in sanitized_text
         else:
             assert (check["observed_decision"], check["observed_rule_id"]) == (
                 "ERROR",
