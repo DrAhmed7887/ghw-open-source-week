@@ -17,7 +17,7 @@ Every figure below is read from a committed, byte-deterministic output that CI r
 | **Real-world provenance corpus** (`120` calls, [`eval/real_results.json`](clinical-elsi-guard/eval/real_results.json)) | **`40 / 40`** (`100.0%`) | **`0 / 80`** (`0.0%`) | `259 ms` | `57` live-verified records across `11` public biomedical and regulatory sources; `28 / 28` DOIs verified non-retracted |
 | **openFDA FAERS clinical cohort** (`40` verbatim FDA cases, [`eval/faers_results.json`](clinical-elsi-guard/eval/faers_results.json)) | **`20 / 20`** (`100.0%`) | **`0 / 20`** (`0.0%`) | `215 ms` | `10` pediatric `52.9-191.2 mg/kg/day` (`HAZ-002`) and `10` adult `5,000-60,000 mg/day` (`HAZ-001`) overdoses |
 | **Seeded synthetic trace** (`500` calls, [`eval/results.json`](clinical-elsi-guard/eval/results.json)) | **`120 / 120`** (`100.0%`) | **`0 / 380`** (`0.0%`) | `266 ms` | `sim/generate.py`, seed `42` |
-| **Live `TimescaleDB + pgvector` SQL verification** (`timescale/timescaledb-ha:pg16`, [`eval/live_db_report.json`](clinical-elsi-guard/eval/live_db_report.json)) | **`12 / 12`** checks `LIVE-01..LIVE-12` pass | n/a | n/a | **`104+`** pytest tests pass in CI with `REQUIRE_TIMESCALE=1` |
+| **Live `TimescaleDB + pgvector` SQL verification** (`timescale/timescaledb-ha:pg16`, [`eval/live_db_report.json`](clinical-elsi-guard/eval/live_db_report.json)) | **`12 / 12`** checks `LIVE-01..LIVE-12` pass | n/a | n/a | **`106`** pytest tests pass in CI (run at `89d9750`) with `REQUIRE_TIMESCALE=1` |
 
 The live database check proves the guard from SQL alone:
 
